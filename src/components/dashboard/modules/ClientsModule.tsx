@@ -1,280 +1,727 @@
-import React, { useState } from 'react';
-import { useApp } from '@/contexts/AppContext';
+import React, { useMemo, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { AlertCircle, Edit2, Plus, RefreshCw, Search, Trash2, Users } from 'lucide-react';
+import { toast } from '@/components/ui/sonner';
 import { useAuth } from '@/contexts/AuthContext';
-import { CASE_TYPES, KENYAN_COUNTIES, type Client, type ClientStatus, type Priority, type CaseType } from '@/types';
-import { Plus, Search, Trash2, Edit2, X, ChevronDown } from 'lucide-react';
+import { useClients, usePracticeMutations } from '@/api/hooks';
+import { formatKenyanDate } from '@/lib/dates';
+import {
+  CASE_TYPES,
+  KENYAN_COUNTIES,
+  type CaseType,
+  type Client,
+  type ClientStatus,
+  type Priority,
+} from '@/types';
+import { PageHeader } from '@/components/PageHeader';
+import { BackButton } from '@/components/BackButton';
+import { CLIENTS_PRIVILEGED_NOTE } from '@/content/claims';
+import { PaginationBar } from '@/components/PaginationBar';
+import { ClientStatusBadge, PriorityBadge } from '@/components/StatusBadge';
+import { UnsavedChangesDialog } from '@/components/UnsavedChangesDialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Textarea } from '@/components/ui/textarea';
 
-const genLskRef = () => `LSK/FILE/2026/${String(Math.floor(Math.random() * 9000) + 1000).padStart(4, '0')}`;
+const PAGE_SIZE = 8;
 
-const ClientModal: React.FC<{ client?: Client; onClose: () => void; onSave: (c: Client) => void }> = ({ client, onClose, onSave }) => {
+interface ClientFormDialogProps {
+  open: boolean;
+  client?: Client;
+  onClose: () => void;
+  onSaved: (saved: Client) => void;
+}
+
+export const ClientFormDialog: React.FC<ClientFormDialogProps> = ({ open, client, onClose, onSaved }) => {
+  const { createClient, updateClient } = usePracticeMutations();
   const editing = !!client;
-  const [form, setForm] = useState<Partial<Client>>(client || { status: 'Consultation', priority: 'Medium', caseType: 'Land Dispute', location: 'Nairobi' });
-  const [errors, setErrors] = useState<Record<string, string>>({});
 
-  const set = (k: string, v: string) => { setForm(f => ({ ...f, [k]: v })); if (errors[k]) setErrors(e => { const n = { ...e }; delete n[k]; return n; }); };
-
-  const validate = () => {
-    const e: Record<string, string> = {};
-    if (!form.name?.trim()) e.name = 'Full name is required';
-    if (!form.email?.trim()) e.email = 'Email address is required';
-    else if (!/\S+@\S+\.\S+/.test(form.email)) e.email = 'Enter a valid email address';
-    if (!form.phone?.trim()) e.phone = 'Phone number is required';
-    setErrors(e);
-    return Object.keys(e).length === 0;
+  const initial = {
+    name: client?.name || '',
+    email: client?.email || '',
+    phone: client?.phone || '',
+    location: client?.location || 'Nairobi',
+    caseType: client?.caseType || ('Land Dispute' as CaseType),
+    status: client?.status || ('Consultation' as ClientStatus),
+    priority: client?.priority || ('Medium' as Priority),
+    notes: client?.notes || '',
   };
 
-  const handleSave = () => {
-    if (!validate()) return;
-    onSave({
-      id: client?.id || Math.random().toString(36).slice(2),
-      name: form.name!, email: form.email!, phone: form.phone!,
-      caseType: form.caseType as CaseType, status: form.status as ClientStatus,
-      priority: form.priority as Priority, location: form.location || 'Nairobi',
-      notes: form.notes || '', date: client?.date || new Date().toISOString().split('T')[0],
-      lskRef: client?.lskRef || genLskRef(), tags: client?.tags || [],
+  const [form, setForm] = useState(initial);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
+  const nameRef = useRef<HTMLInputElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const phoneRef = useRef<HTMLInputElement>(null);
+
+  const isDirty =
+    form.name !== initial.name ||
+    form.email !== initial.email ||
+    form.phone !== initial.phone ||
+    form.location !== initial.location ||
+    form.caseType !== initial.caseType ||
+    form.status !== initial.status ||
+    form.priority !== initial.priority ||
+    form.notes !== initial.notes;
+
+  const validateField = (key: string, value: string): string => {
+    if (key === 'name' && !value.trim()) return 'Full name is required.';
+    if (key === 'email') {
+      if (!value.trim()) return 'Email address is required.';
+      if (!/\S+@\S+\.\S+/.test(value.trim())) return 'Enter a valid email address.';
+    }
+    if (key === 'phone' && !value.trim()) return 'Phone number is required.';
+    return '';
+  };
+
+  const handleBlur = (key: keyof typeof form) => {
+    setTouched(prev => ({ ...prev, [key]: true }));
+    const err = validateField(key, String(form[key]));
+    setErrors(prev => {
+      const next = { ...prev };
+      if (err) next[key] = err;
+      else delete next[key];
+      return next;
+    });
+  };
+
+  const handleAttemptClose = () => {
+    if (isDirty) setConfirmDiscard(true);
+    else onClose();
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const nextErrors: Record<string, string> = {};
+    (['name', 'email', 'phone'] as const).forEach(k => {
+      const msg = validateField(k, form[k]);
+      if (msg) nextErrors[k] = msg;
+    });
+    setErrors(nextErrors);
+    setTouched({ name: true, email: true, phone: true });
+
+    if (Object.keys(nextErrors).length > 0) {
+      if (nextErrors.name) nameRef.current?.focus();
+      else if (nextErrors.email) emailRef.current?.focus();
+      else if (nextErrors.phone) phoneRef.current?.focus();
+      return;
+    }
+
+    if (editing && client) {
+      const updated = await updateClient.mutateAsync({
+        id: client.id,
+        patch: {
+          name: form.name.trim(),
+          email: form.email.trim(),
+          phone: form.phone.trim(),
+          location: form.location,
+          caseType: form.caseType,
+          status: form.status,
+          priority: form.priority,
+          notes: form.notes.trim(),
+        },
+      });
+      toast.success('Client record updated.');
+      onSaved(updated);
+    } else {
+      const created = await createClient.mutateAsync({
+        name: form.name.trim(),
+        email: form.email.trim(),
+        phone: form.phone.trim(),
+        location: form.location,
+        caseType: form.caseType,
+        status: form.status,
+        priority: form.priority,
+        notes: form.notes.trim(),
+      });
+      toast.success('Client record created.');
+      onSaved(created);
+    }
+  };
+
+  const saving = createClient.isPending || updateClient.isPending;
+
+  return (
+    <>
+      <Dialog open={open} onOpenChange={v => { if (!v) handleAttemptClose(); }}>
+        <DialogContent className="max-h-[90vh] max-w-[560px] overflow-y-auto p-0">
+          <div className="p-6 pb-2">
+            <DialogHeader>
+              <DialogTitle>{editing ? 'Edit client' : 'New client'}</DialogTitle>
+              <DialogDescription>
+                {CLIENTS_PRIVILEGED_NOTE}
+              </DialogDescription>
+            </DialogHeader>
+          </div>
+
+          <form onSubmit={handleSubmit} noValidate className="flex flex-col">
+            <div className="space-y-4 px-6 pb-6">
+              <div className="space-y-1.5">
+                <Label htmlFor="client-name">Full name</Label>
+                <Input
+                  ref={nameRef}
+                  id="client-name"
+                  value={form.name}
+                  onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
+                  onBlur={() => handleBlur('name')}
+                  aria-invalid={!!errors.name}
+                />
+                {touched.name && errors.name ? (
+                  <p className="flex items-center gap-1.5 text-xs text-error">
+                    <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                    {errors.name}
+                  </p>
+                ) : (
+                  <p className="text-xs text-ink-muted">Individual or registered company name.</p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="client-email">Email address</Label>
+                <Input
+                  ref={emailRef}
+                  id="client-email"
+                  type="email"
+                  value={form.email}
+                  onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
+                  onBlur={() => handleBlur('email')}
+                  aria-invalid={!!errors.email}
+                />
+                {touched.email && errors.email && (
+                  <p className="flex items-center gap-1.5 text-xs text-error">
+                    <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                    {errors.email}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="client-phone">Phone (+254)</Label>
+                <Input
+                  ref={phoneRef}
+                  id="client-phone"
+                  value={form.phone}
+                  onChange={e => setForm(f => ({ ...f, phone: e.target.value }))}
+                  onBlur={() => handleBlur('phone')}
+                  aria-invalid={!!errors.phone}
+                />
+                {touched.phone && errors.phone ? (
+                  <p className="flex items-center gap-1.5 text-xs text-error">
+                    <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                    {errors.phone}
+                  </p>
+                ) : (
+                  <p className="text-xs text-ink-muted">Kenyan mobile format, e.g. +254 700 000 001.</p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="client-county">County</Label>
+                <select
+                  id="client-county"
+                  value={form.location}
+                  onChange={e => setForm(f => ({ ...f, location: e.target.value }))}
+                  className="flex h-10 w-full rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                >
+                  {KENYAN_COUNTIES.map(c => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="client-casetype">Practice area</Label>
+                <select
+                  id="client-casetype"
+                  value={form.caseType}
+                  onChange={e => setForm(f => ({ ...f, caseType: e.target.value as CaseType }))}
+                  className="flex h-10 w-full rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                >
+                  {CASE_TYPES.map(t => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="client-status">Status</Label>
+                <select
+                  id="client-status"
+                  value={form.status}
+                  onChange={e => setForm(f => ({ ...f, status: e.target.value as ClientStatus }))}
+                  className="flex h-10 w-full rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                >
+                  {(['Active', 'Consultation', 'Closed'] as const).map(s => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="client-priority">Priority</Label>
+                <select
+                  id="client-priority"
+                  value={form.priority}
+                  onChange={e => setForm(f => ({ ...f, priority: e.target.value as Priority }))}
+                  className="flex h-10 w-full rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                >
+                  {(['High', 'Medium', 'Low'] as const).map(p => (
+                    <option key={p} value={p}>
+                      {p}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="client-notes">Matter summary</Label>
+                <Textarea
+                  id="client-notes"
+                  value={form.notes}
+                  onChange={e => setForm(f => ({ ...f, notes: e.target.value }))}
+                  rows={3}
+                />
+                <p className="text-xs text-ink-muted">Visible only to members of your firm.</p>
+              </div>
+            </div>
+
+            <div className="sticky bottom-0 flex items-center justify-end gap-2 border-t border-hairline bg-surface px-6 py-4">
+              <Button type="button" variant="secondary" onClick={handleAttemptClose}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={saving}>
+                {saving ? 'Saving…' : editing ? 'Save changes' : 'Create client'}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <UnsavedChangesDialog
+        open={confirmDiscard}
+        onDiscard={() => {
+          setConfirmDiscard(false);
+          onClose();
+        }}
+        onKeepEditing={() => setConfirmDiscard(false)}
+      />
+    </>
+  );
+};
+
+const ClientsModule: React.FC = () => {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const clientsQ = useClients();
+  const { deleteClient, restoreClients } = usePracticeMutations();
+  const canEdit = user?.role === 'admin' || user?.role === 'attorney';
+
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'All' | ClientStatus>('All');
+  const [typeFilter, setTypeFilter] = useState<'All' | CaseType>('All');
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [page, setPage] = useState(1);
+  const [showAdd, setShowAdd] = useState(false);
+  const [editing, setEditing] = useState<Client | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<Client | null>(null);
+
+  const clients = useMemo(() => clientsQ.data ?? [], [clientsQ.data]);
+
+  const filtered = useMemo(
+    () =>
+      clients.filter(c => {
+        const q = search.trim().toLowerCase();
+        const matchSearch =
+          !q ||
+          c.name.toLowerCase().includes(q) ||
+          c.email.toLowerCase().includes(q) ||
+          c.lskRef.toLowerCase().includes(q);
+        const matchStatus = statusFilter === 'All' || c.status === statusFilter;
+        const matchType = typeFilter === 'All' || c.caseType === typeFilter;
+        return matchSearch && matchStatus && matchType;
+      }),
+    [clients, search, statusFilter, typeFilter],
+  );
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const paged = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const hasFilters = !!search.trim() || statusFilter !== 'All' || typeFilter !== 'All';
+
+  const clearFilters = () => {
+    setSearch('');
+    setStatusFilter('All');
+    setTypeFilter('All');
+    setPage(1);
+  };
+
+  const toggleSelect = (id: string) =>
+    setSelected(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const toggleAll = () =>
+    setSelected(prev => (prev.size === paged.length && paged.length > 0 ? new Set() : new Set(paged.map(c => c.id))));
+
+  const handleConfirmDelete = async () => {
+    if (!confirmDelete) return;
+    const backup = await deleteClient.mutateAsync(confirmDelete.id);
+    const deletedName = confirmDelete.name;
+    setConfirmDelete(null);
+    toast(`Client "${deletedName}" removed`, {
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          void restoreClients.mutateAsync(backup);
+        },
+      },
+    });
+  };
+
+  const handleBulkDelete = async () => {
+    if (selected.size === 0) return;
+    const ids = Array.from(selected);
+    const backup = [...clients];
+    for (const id of ids) {
+      await deleteClient.mutateAsync(id);
+    }
+    setSelected(new Set());
+    toast(`${ids.length} client record(s) removed`, {
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          void restoreClients.mutateAsync(backup);
+        },
+      },
     });
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-card modal-card-lg animate-scale-in" onClick={e => e.stopPropagation()}>
-        <button onClick={onClose} style={{ position: 'absolute', top: 16, right: 16, background: 'none', border: 'none', cursor: 'pointer', color: 'hsl(var(--foreground-muted))' }}><X size={20} /></button>
-        <h3 style={{ fontFamily: "'Libre Baskerville', serif", fontSize: '1.25rem', marginBottom: 4 }}>{editing ? 'Edit Client' : 'New Client Intake'}</h3>
-        <span className="gold-rule" />
+    <div className="space-y-6">
+      <PageHeader
+        title="Clients"
+        subtitle="Active retainers, consultations, and closed client files."
+        backLink={<BackButton fallback="/app/today" />}
+        action={
+          canEdit && (
+            <Button onClick={() => setShowAdd(true)}>
+              <Plus className="h-4 w-4" />
+              New client
+            </Button>
+          )
+        }
+      />
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginTop: 8 }}>
-          {[
-            { k: 'name', label: 'Full Name *', type: 'text', placeholder: 'e.g. Kariuki Mwangi' },
-            { k: 'email', label: 'Email Address *', type: 'email', placeholder: 'client@example.com' },
-            { k: 'phone', label: 'Phone (+254) *', type: 'text', placeholder: '+254 722 000 000' },
-          ].map(f => (
-            <div key={f.k} style={{ gridColumn: f.k === 'phone' ? '1' : 'auto' }}>
-              <label className="lp-label">{f.label}</label>
-              <input type={f.type} value={(form as any)[f.k] || ''} onChange={e => set(f.k, e.target.value)} className={`lp-input ${errors[f.k] ? 'error' : ''}`} placeholder={f.placeholder} />
-              {errors[f.k] && <p style={{ color: '#f87171', fontSize: '0.75rem', marginTop: 4 }}>{errors[f.k]}</p>}
-            </div>
+      {/* Search & Filters */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative min-w-[220px] flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+          <Input
+            value={search}
+            onChange={e => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Search by name, email, or file reference…"
+            aria-label="Search clients"
+            className="pl-9"
+          />
+        </div>
+        <select
+          value={statusFilter}
+          onChange={e => {
+            setStatusFilter(e.target.value as 'All' | ClientStatus);
+            setPage(1);
+          }}
+          aria-label="Filter by status"
+          className="h-10 rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+        >
+          <option value="All">All statuses</option>
+          {(['Active', 'Consultation', 'Closed'] as const).map(s => (
+            <option key={s} value={s}>
+              {s}
+            </option>
           ))}
-
-          <div>
-            <label className="lp-label">County / Location</label>
-            <select value={form.location || 'Nairobi'} onChange={e => set('location', e.target.value)} className="lp-input">
-              {KENYAN_COUNTIES.map(c => <option key={c} value={c}>{c}</option>)}
-            </select>
-          </div>
-
-          <div>
-            <label className="lp-label">Case Type</label>
-            <select value={form.caseType || 'Land Dispute'} onChange={e => set('caseType', e.target.value)} className="lp-input">
-              {CASE_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
-            </select>
-          </div>
-
-          <div>
-            <label className="lp-label">Status</label>
-            <select value={form.status || 'Consultation'} onChange={e => set('status', e.target.value)} className="lp-input">
-              {['Active', 'Consultation', 'Closed'].map(s => <option key={s} value={s}>{s}</option>)}
-            </select>
-          </div>
-
-          <div>
-            <label className="lp-label">Priority</label>
-            <select value={form.priority || 'Medium'} onChange={e => set('priority', e.target.value)} className="lp-input">
-              {['High', 'Medium', 'Low'].map(p => <option key={p} value={p}>{p}</option>)}
-            </select>
-          </div>
-
-          <div style={{ gridColumn: '1 / -1' }}>
-            <label className="lp-label">Case Notes</label>
-            <textarea value={form.notes || ''} onChange={e => set('notes', e.target.value)} className="lp-input" placeholder="Brief description of legal matter…" rows={3} />
-            <p style={{ fontSize: '0.7rem', color: 'hsl(var(--foreground-muted))', marginTop: 4 }}>🔒 Protected by advocate-client privilege — Advocates Act Cap 16</p>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', gap: 12, marginTop: 20, justifyContent: 'flex-end' }}>
-          <button className="btn-ghost" onClick={onClose}>Cancel</button>
-          <button className="btn-primary" onClick={handleSave}>{editing ? 'Save Changes' : 'Add Client'}</button>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-const ClientDetailModal: React.FC<{ client: Client; onClose: () => void; canEdit: boolean; onEdit: () => void }> = ({ client, onClose, canEdit, onEdit }) => (
-  <div className="modal-overlay" onClick={onClose}>
-    <div className="modal-card modal-card-lg animate-scale-in" onClick={e => e.stopPropagation()}>
-      <button onClick={onClose} style={{ position: 'absolute', top: 16, right: 16, background: 'none', border: 'none', cursor: 'pointer', color: 'hsl(var(--foreground-muted))' }}><X size={20} /></button>
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16, marginBottom: 16 }}>
-        <div style={{ width: 52, height: 52, borderRadius: '50%', background: 'rgba(200,149,42,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.3rem', fontWeight: 700, color: 'hsl(var(--primary))', flexShrink: 0 }}>
-          {client.name.charAt(0)}
-        </div>
-        <div>
-          <h3 style={{ fontFamily: "'Libre Baskerville', serif", fontSize: '1.2rem', margin: 0 }}>{client.name}</h3>
-          <p style={{ color: 'hsl(var(--primary))', fontSize: '0.75rem', margin: '4px 0 6px', fontFamily: 'monospace' }}>{client.lskRef}</p>
-          <div style={{ display: 'flex', gap: 6 }}>
-            <span className={`badge badge-${client.status.toLowerCase()}`}>{client.status}</span>
-            <span className={`badge badge-${client.priority.toLowerCase()}`}>{client.priority} Priority</span>
-          </div>
-        </div>
-      </div>
-      <span className="gold-rule" />
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-        {[
-          { label: 'Email', value: client.email },
-          { label: 'Phone', value: client.phone },
-          { label: 'Case Type', value: client.caseType },
-          { label: 'Location', value: client.location },
-          { label: 'Date Added', value: client.date },
-        ].map(f => (
-          <div key={f.label}>
-            <p style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'hsl(var(--foreground-muted))', marginBottom: 4 }}>{f.label}</p>
-            <p style={{ fontSize: '0.875rem', color: 'hsl(var(--foreground))' }}>{f.value}</p>
-          </div>
-        ))}
-      </div>
-      {client.notes && (
-        <div style={{ marginTop: 16, background: 'rgba(200,149,42,0.07)', border: '1px solid rgba(200,149,42,0.2)', borderRadius: 8, padding: '12px 14px' }}>
-          <p style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'hsl(var(--primary))', marginBottom: 6 }}>Case Notes</p>
-          <p style={{ fontSize: '0.875rem', color: 'hsl(var(--foreground-muted))', lineHeight: 1.6 }}>{client.notes}</p>
-          <p style={{ fontSize: '0.68rem', color: 'rgba(200,149,42,0.5)', marginTop: 8 }}>🔒 Advocate-client privilege — Advocates Act Cap 16</p>
-        </div>
-      )}
-      {canEdit && (
-        <div style={{ marginTop: 16, display: 'flex', justifyContent: 'flex-end' }}>
-          <button className="btn-ghost" onClick={onEdit}><Edit2 size={14} style={{ marginRight: 6 }} /> Edit Client</button>
-        </div>
-      )}
-    </div>
-  </div>
-);
-
-const ClientsModule: React.FC = () => {
-  const { clients, setClients, addToast } = useApp();
-  const { user } = useAuth();
-  const canEdit = user?.role === 'admin' || user?.role === 'attorney';
-
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('All');
-  const [typeFilter, setTypeFilter] = useState('All');
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [showAdd, setShowAdd] = useState(false);
-  const [editing, setEditing] = useState<Client | null>(null);
-  const [viewing, setViewing] = useState<Client | null>(null);
-
-  const filtered = clients.filter(c => {
-    const matchSearch = c.name.toLowerCase().includes(search.toLowerCase()) || c.email.toLowerCase().includes(search.toLowerCase()) || c.lskRef.toLowerCase().includes(search.toLowerCase());
-    const matchStatus = statusFilter === 'All' || c.status === statusFilter;
-    const matchType = typeFilter === 'All' || c.caseType === typeFilter;
-    return matchSearch && matchStatus && matchType;
-  });
-
-  const toggleSelect = (id: string) => setSelected(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
-  const toggleAll = () => setSelected(s => s.size === filtered.length ? new Set() : new Set(filtered.map(c => c.id)));
-
-  const handleDelete = (id: string) => {
-    const backup = [...clients];
-    const deletedClient = clients.find(c => c.id === id)!;
-    setClients(cs => cs.filter(c => c.id !== id));
-    addToast(`Client "${deletedClient.name}" deleted`, 'info', () => setClients(backup));
-  };
-
-  const handleBulkDelete = () => {
-    const backup = [...clients];
-    const count = selected.size;
-    setClients(cs => cs.filter(c => !selected.has(c.id)));
-    setSelected(new Set());
-    addToast(`${count} client(s) deleted`, 'info', () => setClients(backup));
-  };
-
-  const handleSave = (c: Client) => {
-    if (editing) { setClients(cs => cs.map(x => x.id === c.id ? c : x)); addToast('Client updated', 'success'); setEditing(null); }
-    else { setClients(cs => [c, ...cs]); addToast('Client added', 'success'); setShowAdd(false); }
-  };
-
-  return (
-    <div className="animate-fade-in">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 24 }}>
-        <div>
-          <h2 style={{ fontFamily: "'Libre Baskerville', serif", fontSize: '1.5rem', margin: 0 }}>Clients</h2>
-          <span className="gold-rule" />
-        </div>
-        {canEdit && <button className="btn-primary" onClick={() => setShowAdd(true)} style={{ display: 'flex', alignItems: 'center', gap: 6 }}><Plus size={15} /> New Client</button>}
-      </div>
-
-      {/* Filters */}
-      <div style={{ display: 'flex', gap: 12, marginBottom: 16, flexWrap: 'wrap', alignItems: 'center' }}>
-        <div style={{ position: 'relative', flex: 1, minWidth: 200 }}>
-          <Search size={14} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'hsl(var(--foreground-muted))' }} />
-          <input value={search} onChange={e => setSearch(e.target.value)} className="lp-input" placeholder="Search name, email, LSK ref…" style={{ paddingLeft: 36 }} />
-        </div>
-        <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="lp-input" style={{ width: 'auto', minWidth: 140 }}>
-          {['All', 'Active', 'Consultation', 'Closed'].map(s => <option key={s}>{s}</option>)}
         </select>
-        <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="lp-input" style={{ width: 'auto', minWidth: 180 }}>
-          <option>All</option>
-          {CASE_TYPES.map(t => <option key={t}>{t}</option>)}
+        <select
+          value={typeFilter}
+          onChange={e => {
+            setTypeFilter(e.target.value as 'All' | CaseType);
+            setPage(1);
+          }}
+          aria-label="Filter by practice area"
+          className="h-10 rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+        >
+          <option value="All">All practice areas</option>
+          {CASE_TYPES.map(t => (
+            <option key={t} value={t}>
+              {t}
+            </option>
+          ))}
         </select>
-        {selected.size > 0 && (
-          <button className="btn-danger" onClick={handleBulkDelete} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Trash2 size={13} /> Delete ({selected.size})
-          </button>
+        {canEdit && selected.size > 0 && (
+          <Button variant="destructive" size="sm" onClick={handleBulkDelete}>
+            <Trash2 className="h-3.5 w-3.5" />
+            Remove ({selected.size})
+          </Button>
         )}
       </div>
 
-      {filtered.length === 0 ? (
-        <div className="empty-state">
-          <div className="empty-state-icon">👥</div>
-          <h3>No Clients Found</h3>
-          <p>Add your first client to begin tracking their legal matter.</p>
-          {canEdit && <button className="btn-primary" onClick={() => setShowAdd(true)}><Plus size={14} style={{ marginRight: 6 }} /> Add First Client</button>}
-        </div>
+      {/* States */}
+      {clientsQ.isLoading ? (
+        <Card>
+          <CardContent className="space-y-3 p-6">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Skeleton key={i} className="h-11 w-full" />
+            ))}
+          </CardContent>
+        </Card>
+      ) : clientsQ.isError ? (
+        <Card>
+          <CardContent className="flex items-center justify-between py-8">
+            <span className="flex items-center gap-2 text-sm text-error">
+              <AlertCircle className="h-4 w-4" />
+              Could not load clients.
+            </span>
+            <Button variant="secondary" size="sm" onClick={() => clientsQ.refetch()}>
+              <RefreshCw className="h-3.5 w-3.5" />
+              Retry
+            </Button>
+          </CardContent>
+        </Card>
+      ) : clients.length === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-14 text-center">
+            <Users className="mb-3 h-8 w-8 text-ink-muted" />
+            <p className="text-base font-medium text-ink-900">No clients recorded yet</p>
+            <p className="mt-1 max-w-sm text-sm text-ink-muted">
+              Add your first client to begin tracking retainers, matters, and consent records.
+            </p>
+            {canEdit && (
+              <Button className="mt-4" onClick={() => setShowAdd(true)}>
+                <Plus className="h-4 w-4" />
+                New client
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+      ) : filtered.length === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-12 text-center">
+            <p className="text-base font-medium text-ink-900">Nothing matches these filters</p>
+            <p className="mt-1 text-sm text-ink-muted">Adjust your search or clear active filters.</p>
+            {hasFilters && (
+              <Button variant="link" onClick={clearFilters} className="mt-2">
+                Clear filters
+              </Button>
+            )}
+          </CardContent>
+        </Card>
       ) : (
-        <div className="lp-card" style={{ overflow: 'hidden', padding: 0 }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
-            <thead>
-              <tr style={{ background: 'rgba(200,149,42,0.05)' }}>
-                <th style={{ width: 40, padding: '10px 12px' }}>
-                  <input type="checkbox" checked={selected.size === filtered.length && filtered.length > 0} onChange={toggleAll}
-                    style={{ accentColor: 'hsl(var(--primary))', cursor: 'pointer' }} />
-                </th>
-                {['Client', 'Case Type', 'Status', 'Priority', 'Location', 'Date', 'Actions'].map(h => (
-                  <th key={h} style={{ textAlign: 'left', padding: '10px 12px', color: 'hsl(var(--foreground-muted))', fontWeight: 600, fontSize: '0.68rem', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{h}</th>
+        <Card className="overflow-hidden">
+          {/* Desktop table (>=640px) */}
+          <div className="hidden sm:block">
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-surface">
+                  <TableHead className="w-10">
+                    <Checkbox
+                      checked={selected.size === paged.length && paged.length > 0}
+                      onCheckedChange={toggleAll}
+                      aria-label="Select all visible clients"
+                    />
+                  </TableHead>
+                  <TableHead>Client</TableHead>
+                  <TableHead>Practice area</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Priority</TableHead>
+                  <TableHead>County</TableHead>
+                  <TableHead>Added</TableHead>
+                  {canEdit && <TableHead className="text-right">Actions</TableHead>}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {paged.map(c => (
+                  <TableRow
+                    key={c.id}
+                    className="cursor-pointer"
+                    onClick={() => navigate(`/app/clients/${c.id}`)}
+                  >
+                    <TableCell onClick={e => e.stopPropagation()}>
+                      <Checkbox
+                        checked={selected.has(c.id)}
+                        onCheckedChange={() => toggleSelect(c.id)}
+                        aria-label={`Select ${c.name}`}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <div className="font-medium text-ink-900">{c.name}</div>
+                      <div className="font-mono text-xs text-ink-muted">{c.lskRef}</div>
+                    </TableCell>
+                    <TableCell className="text-ink-700">{c.caseType}</TableCell>
+                    <TableCell>
+                      <ClientStatusBadge status={c.status} />
+                    </TableCell>
+                    <TableCell>
+                      <PriorityBadge priority={c.priority} />
+                    </TableCell>
+                    <TableCell className="text-ink-700">{c.location}</TableCell>
+                    <TableCell className="text-ink-muted tabular-nums">{formatKenyanDate(c.date)}</TableCell>
+                    {canEdit && (
+                      <TableCell className="text-right" onClick={e => e.stopPropagation()}>
+                        <div className="inline-flex items-center gap-1">
+                          <Button
+                            variant="ghost"
+                            size="iconSm"
+                            aria-label={`Edit ${c.name}`}
+                            onClick={() => setEditing(c)}
+                          >
+                            <Edit2 className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="iconSm"
+                            aria-label={`Remove ${c.name}`}
+                            className="text-error hover:bg-error/10 hover:text-error"
+                            onClick={() => setConfirmDelete(c)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    )}
+                  </TableRow>
                 ))}
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map(c => (
-                <tr key={c.id} style={{ borderTop: '1px solid rgba(200,149,42,0.08)', transition: 'background 0.15s', cursor: 'pointer' }}
-                  onMouseEnter={e => e.currentTarget.style.background = 'rgba(200,149,42,0.04)'}
-                  onMouseLeave={e => e.currentTarget.style.background = 'none'}
-                  onClick={() => setViewing(c)}
+              </TableBody>
+            </Table>
+          </div>
+
+          {/* Mobile stacked cards (<640px) */}
+          <div className="divide-y divide-hairline sm:hidden">
+            {paged.map(c => (
+              <div key={c.id} className="space-y-2 p-4">
+                <Link
+                  to={`/app/clients/${c.id}`}
+                  className="block space-y-2 rounded-sm transition-colors duration-150 hover:bg-row-hover"
                 >
-                  <td style={{ padding: '10px 12px' }} onClick={e => { e.stopPropagation(); toggleSelect(c.id); }}>
-                    <input type="checkbox" checked={selected.has(c.id)} onChange={() => {}} style={{ accentColor: 'hsl(var(--primary))', cursor: 'pointer' }} />
-                  </td>
-                  <td style={{ padding: '10px 12px' }}>
-                    <div style={{ fontWeight: 600, color: 'hsl(var(--foreground))' }}>{c.name}</div>
-                    <div style={{ fontSize: '0.7rem', color: 'hsl(var(--foreground-muted))' }}>{c.lskRef}</div>
-                  </td>
-                  <td style={{ padding: '10px 12px', color: 'hsl(var(--foreground-muted))' }}>{c.caseType}</td>
-                  <td style={{ padding: '10px 12px' }}><span className={`badge badge-${c.status.toLowerCase()}`}>{c.status}</span></td>
-                  <td style={{ padding: '10px 12px' }}><span className={`badge badge-${c.priority.toLowerCase()}`}>{c.priority}</span></td>
-                  <td style={{ padding: '10px 12px', color: 'hsl(var(--foreground-muted))' }}>{c.location}</td>
-                  <td style={{ padding: '10px 12px', color: 'hsl(var(--foreground-muted))' }}>{c.date}</td>
-                  <td style={{ padding: '10px 12px' }} onClick={e => e.stopPropagation()}>
-                    <div style={{ display: 'flex', gap: 6 }}>
-                      {canEdit && <button onClick={() => setEditing(c)} style={{ background: 'rgba(200,149,42,0.1)', border: 'none', cursor: 'pointer', borderRadius: 6, padding: '5px 8px', color: 'hsl(var(--primary))' }}><Edit2 size={12} /></button>}
-                      {canEdit && <button onClick={() => handleDelete(c.id)} style={{ background: 'rgba(139,28,28,0.2)', border: 'none', cursor: 'pointer', borderRadius: 6, padding: '5px 8px', color: '#f87171' }}><Trash2 size={12} /></button>}
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="font-medium text-ink-900">{c.name}</div>
+                      <div className="font-mono text-xs text-ink-muted">{c.lskRef}</div>
                     </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                    <ClientStatusBadge status={c.status} />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+                    <span>{c.caseType}</span>
+                    <span>·</span>
+                    <span>{c.location}</span>
+                    <span>·</span>
+                    <span>{formatKenyanDate(c.date)}</span>
+                  </div>
+                </Link>
+                {canEdit && (
+                  <div className="flex items-center gap-2 pt-1">
+                    <Button variant="secondary" size="sm" onClick={() => setEditing(c)}>
+                      <Edit2 className="h-3.5 w-3.5" />
+                      Edit
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-error hover:bg-error/10 hover:text-error"
+                      onClick={() => setConfirmDelete(c)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Remove
+                    </Button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <PaginationBar
+            page={currentPage}
+            totalPages={totalPages}
+            totalItems={filtered.length}
+            pageSize={PAGE_SIZE}
+            onPageChange={setPage}
+          />
+        </Card>
       )}
 
-      {(showAdd || editing) && <ClientModal client={editing || undefined} onClose={() => { setShowAdd(false); setEditing(null); }} onSave={handleSave} />}
-      {viewing && <ClientDetailModal client={viewing} onClose={() => setViewing(null)} canEdit={canEdit} onEdit={() => { setEditing(viewing); setViewing(null); }} />}
+      {showAdd && (
+        <ClientFormDialog
+          open={showAdd}
+          onClose={() => setShowAdd(false)}
+          onSaved={saved => {
+            setShowAdd(false);
+            navigate(`/app/clients/${saved.id}`);
+          }}
+        />
+      )}
+
+      {editing && (
+        <ClientFormDialog
+          open={!!editing}
+          client={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => setEditing(null)}
+        />
+      )}
+
+      <AlertDialog open={!!confirmDelete} onOpenChange={v => { if (!v) setConfirmDelete(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove client record?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This removes {confirmDelete?.name} from active client lists. You can undo this immediately from the notification.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmDelete}
+              className="border border-error bg-error text-paper hover:bg-error/90"
+            >
+              Remove client
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

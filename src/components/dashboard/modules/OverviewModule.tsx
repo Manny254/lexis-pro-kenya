@@ -1,151 +1,354 @@
-import React from 'react';
-import { useApp } from '@/contexts/AppContext';
+import React, { useMemo } from 'react';
+import { Link } from 'react-router-dom';
+import { AlertCircle, ArrowRight, Calendar, CheckSquare, Clock, FolderOpen, RefreshCw } from 'lucide-react';
+import { useCases, useClients, useHearings, useTasks } from '@/api/hooks';
+import { formatKenyanDate, formatRelativeDays, getDaysUntil } from '@/lib/dates';
+import { PageHeader } from '@/components/PageHeader';
+import { CaseStageBadge } from '@/components/StatusBadge';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 
-const getDaysUntil = (date: string) => {
-  const d = new Date(date);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  d.setHours(0, 0, 0, 0);
-  return Math.ceil((d.getTime() - today.getTime()) / 86400000);
-};
+const BlockError: React.FC<{ message: string; onRetry: () => void }> = ({ message, onRetry }) => (
+  <Card>
+    <CardContent className="flex items-center justify-between gap-4 py-5">
+      <div className="flex items-center gap-2 text-sm text-error">
+        <AlertCircle className="h-4 w-4 shrink-0" />
+        <span>{message}</span>
+      </div>
+      <Button variant="secondary" size="sm" onClick={onRetry}>
+        <RefreshCw className="h-3.5 w-3.5" />
+        Retry
+      </Button>
+    </CardContent>
+  </Card>
+);
+
+const BlockSkeleton: React.FC<{ rows?: number }> = ({ rows = 3 }) => (
+  <Card>
+    <CardContent className="divide-y divide-hairline p-0">
+      {Array.from({ length: rows }).map((_, i) => (
+        <div key={i} className="flex items-center justify-between gap-4 p-4">
+          <div className="space-y-2">
+            <Skeleton className="h-4 w-56" />
+            <Skeleton className="h-3 w-40" />
+          </div>
+          <Skeleton className="h-5 w-20 rounded-full" />
+        </div>
+      ))}
+    </CardContent>
+  </Card>
+);
 
 const OverviewModule: React.FC = () => {
-  const { clients, tasks, hearings, cases } = useApp();
+  const hearingsQ = useHearings();
+  const tasksQ = useTasks();
+  const casesQ = useCases();
+  const clientsQ = useClients();
 
-  const today = new Date();
-  const activeClients = clients.filter(c => c.status === 'Active').length;
-  const openCases = cases.filter(c => c.stage !== 'Closed').length;
-  const pendingTasks = tasks.filter(t => t.status !== 'Done').length;
-  const overdueTasks = tasks.filter(t => t.status !== 'Done' && new Date(t.deadline) < today).length;
+  const todayLabel = formatKenyanDate(new Date());
 
-  const upcomingHearings = hearings
-    .filter(h => getDaysUntil(h.date) >= 0)
-    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
-    .slice(0, 4);
+  const calendarItems = useMemo(() => {
+    const hearings = (hearingsQ.data ?? [])
+      .map(h => ({
+        kind: 'hearing' as const,
+        id: h.id,
+        caseId: h.caseId,
+        title: h.title,
+        subtitle: h.court,
+        date: h.date,
+        time: h.time,
+        days: getDaysUntil(h.date),
+      }))
+      .filter(item => item.days >= 0);
 
-  const casesByType: Record<string, number> = {};
-  clients.forEach(c => { casesByType[c.caseType] = (casesByType[c.caseType] || 0) + 1; });
-  const caseTypeData = Object.entries(casesByType).sort((a, b) => b[1] - a[1]);
-  const maxCount = Math.max(...caseTypeData.map(e => e[1]), 1);
+    const deadlines = (tasksQ.data ?? [])
+      .filter(t => t.status !== 'Done')
+      .map(t => ({
+        kind: 'task' as const,
+        id: t.id,
+        caseId: t.caseId,
+        title: t.title,
+        subtitle: t.assignedTo,
+        date: t.deadline,
+        time: 'Deadline',
+        days: getDaysUntil(t.deadline),
+      }))
+      .filter(item => item.days >= 0 && item.days <= 7);
 
-  const kpiCards = [
-    { label: 'Active Clients', value: String(activeClients), icon: '👥', color: '#93c5fd', sub: 'Currently active' },
-    { label: 'Open Cases', value: String(openCases), icon: '📂', color: 'hsl(var(--primary))', sub: 'In progress' },
-    { label: 'Pending Tasks', value: String(pendingTasks), icon: '📋', color: '#4ade80', sub: 'To complete' },
-    { label: 'Overdue Tasks', value: String(overdueTasks), icon: '⚠️', color: overdueTasks > 0 ? '#f87171' : '#4ade80', sub: overdueTasks > 0 ? 'Requires attention' : 'All on track' },
-  ];
+    return [...hearings, ...deadlines].sort((a, b) => a.date.localeCompare(b.date));
+  }, [hearingsQ.data, tasksQ.data]);
+
+  const overdueTasks = useMemo(
+    () => (tasksQ.data ?? []).filter(t => t.status !== 'Done' && getDaysUntil(t.deadline) < 0),
+    [tasksQ.data],
+  );
+
+  const staleCases = useMemo(
+    () =>
+      (casesQ.data ?? []).filter(c => {
+        if (c.stage === 'Closed') return false;
+        const hearingDays = getDaysUntil(c.nextHearing);
+        const lastOpenedDays = c.lastOpened ? Math.abs(getDaysUntil(c.lastOpened)) : 0;
+        return hearingDays < 0 || lastOpenedDays >= 14;
+      }),
+    [casesQ.data],
+  );
+
+  const recentCases = useMemo(() => {
+    const list = [...(casesQ.data ?? [])];
+    return list
+      .sort((a, b) => (b.lastOpened || b.filingDate).localeCompare(a.lastOpened || a.filingDate))
+      .slice(0, 5);
+  }, [casesQ.data]);
+
+  const caseById = useMemo(() => {
+    const map = new Map<string, { caseNo: string; title: string }>();
+    (casesQ.data ?? []).forEach(c => map.set(c.id, { caseNo: c.caseNo, title: c.title }));
+    return map;
+  }, [casesQ.data]);
+
+  const clientById = useMemo(() => {
+    const map = new Map<string, string>();
+    (clientsQ.data ?? []).forEach(c => map.set(c.id, c.name));
+    return map;
+  }, [clientsQ.data]);
+
+  const calendarLoading = hearingsQ.isLoading || tasksQ.isLoading || casesQ.isLoading;
+  const calendarError = hearingsQ.isError || tasksQ.isError;
+
+  const attentionLoading = tasksQ.isLoading || casesQ.isLoading;
+  const attentionError = tasksQ.isError || casesQ.isError;
+
+  const recentLoading = casesQ.isLoading || clientsQ.isLoading;
+  const recentError = casesQ.isError;
 
   return (
-    <div className="animate-fade-in">
-      <div className="section-header">
-        <h2>Overview</h2>
-        <span className="gold-rule" />
-        <p style={{ color: 'hsl(var(--foreground-muted))', fontSize: '0.875rem' }}>
-          Practice summary — {new Date().toLocaleDateString('en-KE', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
-        </p>
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        title={todayLabel}
+        subtitle="Your chambers diary for hearings, deadlines, and open matters."
+        action={
+          <Button asChild size="sm">
+            <Link to="/app/calendar">Open calendar</Link>
+          </Button>
+        }
+      />
 
-      {/* KPI cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16, marginBottom: 28 }}>
-        {kpiCards.map(k => (
-          <div key={k.label} className="lp-card" style={{ padding: '20px 22px' }}>
-            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 12 }}>
-              <span style={{ fontSize: 24 }}>{k.icon}</span>
-              <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'hsl(var(--foreground-muted))', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{k.sub}</span>
-            </div>
-            <div className="kes-amount" style={{ fontSize: '1.6rem', marginBottom: 4, color: k.color }}>
-              {k.value}
-            </div>
-            <div style={{ fontSize: '0.8rem', color: 'hsl(var(--foreground-muted))', fontWeight: 500 }}>{k.label}</div>
-          </div>
-        ))}
-      </div>
+      {/* Block 1: On the calendar */}
+      <section aria-labelledby="today-calendar-heading" className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 id="today-calendar-heading" className="text-[12px] font-semibold uppercase tracking-[0.08em] text-ink-muted font-sans">
+            On the calendar
+          </h2>
+          <Link to="/app/calendar" className="text-xs font-medium text-ink-700 hover:text-ink-900">
+            View full calendar
+          </Link>
+        </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, marginBottom: 28 }}>
-        {/* Upcoming hearings */}
-        <div className="lp-card" style={{ padding: 20 }}>
-          <h3 style={{ fontFamily: "'Libre Baskerville', serif", fontSize: '1rem', marginBottom: 4 }}>Upcoming Hearings</h3>
-          <span className="gold-rule" />
-          {upcomingHearings.length === 0 ? (
-            <div className="empty-state" style={{ padding: '24px 0' }}>
-              <div className="empty-state-icon">📅</div>
-              <p>No upcoming hearings</p>
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {upcomingHearings.map(h => {
-                const days = getDaysUntil(h.date);
-                const client = clients.find(c => c.id === h.clientId);
-                const urgency = days <= 2 ? '#f87171' : days <= 7 ? 'hsl(var(--primary))' : 'hsl(var(--foreground-muted))';
+        {calendarLoading ? (
+          <BlockSkeleton rows={3} />
+        ) : calendarError ? (
+          <BlockError
+            message="Could not load today's calendar items."
+            onRetry={() => {
+              void hearingsQ.refetch();
+              void tasksQ.refetch();
+            }}
+          />
+        ) : calendarItems.length === 0 ? (
+          <Card>
+            <CardContent className="flex items-center gap-3 py-8 text-sm text-ink-muted">
+              <Calendar className="h-4 w-4 shrink-0" />
+              <span>Nothing on the calendar today.</span>
+            </CardContent>
+          </Card>
+        ) : (
+          <Card>
+            <CardContent className="divide-y divide-hairline p-0">
+              {calendarItems.map(item => {
+                const relCase = item.caseId ? caseById.get(item.caseId) : undefined;
+                const urgent = item.days <= 3;
+                const targetHref = item.caseId ? `/app/cases/${item.caseId}` : '/app/tasks';
                 return (
-                  <div key={h.id} style={{ display: 'flex', gap: 12, padding: '10px 12px', background: 'hsl(var(--background))', borderRadius: 8, borderLeft: `3px solid ${urgency}` }}>
-                    <div style={{ textAlign: 'center', minWidth: 44, background: `${urgency}20`, borderRadius: 6, padding: '6px 4px' }}>
-                      <div style={{ fontSize: '1.2rem', fontWeight: 700, color: urgency, fontFamily: "'Libre Baskerville', serif", lineHeight: 1 }}>{days}</div>
-                      <div style={{ fontSize: '0.6rem', color: urgency, textTransform: 'uppercase' }}>day{days !== 1 ? 's' : ''}</div>
+                  <Link
+                    key={`${item.kind}-${item.id}`}
+                    to={targetHref}
+                    className="flex flex-col gap-2 px-5 py-3.5 transition-colors duration-150 hover:bg-row-hover sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {relCase && (
+                          <span className="font-mono text-xs text-ink-700">{relCase.caseNo}</span>
+                        )}
+                        <span className="text-sm font-medium text-ink-900">{item.title}</span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+                        <span>{formatKenyanDate(item.date)}</span>
+                        <span>·</span>
+                        <span>{item.time}</span>
+                        <span>·</span>
+                        <span>{item.subtitle}</span>
+                      </div>
                     </div>
-                    <div>
-                      <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'hsl(var(--foreground))', marginBottom: 2 }}>{h.title}</div>
-                      <div style={{ fontSize: '0.72rem', color: 'hsl(var(--foreground-muted))' }}>{h.court}</div>
-                      <div style={{ fontSize: '0.72rem', color: 'hsl(var(--foreground-muted))' }}>{h.date} · {h.time} · {client?.name}</div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      {urgent ? (
+                        <Badge variant="error">
+                          <Clock className="h-3 w-3" aria-hidden="true" />
+                          {formatRelativeDays(item.days)}
+                        </Badge>
+                      ) : (
+                        <Badge variant="neutral">
+                          <Clock className="h-3 w-3" aria-hidden="true" />
+                          {formatRelativeDays(item.days)}
+                        </Badge>
+                      )}
                     </div>
-                  </div>
+                  </Link>
                 );
               })}
-            </div>
-          )}
+            </CardContent>
+          </Card>
+        )}
+      </section>
+
+      {/* Block 2: Needs attention */}
+      <section aria-labelledby="today-attention-heading" className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 id="today-attention-heading" className="text-[12px] font-semibold uppercase tracking-[0.08em] text-ink-muted font-sans">
+            Needs attention
+          </h2>
+          <Link to="/app/tasks" className="text-xs font-medium text-ink-700 hover:text-ink-900">
+            View all tasks
+          </Link>
         </div>
 
-        {/* Cases by practice area */}
-        <div className="lp-card" style={{ padding: 20 }}>
-          <h3 style={{ fontFamily: "'Libre Baskerville', serif", fontSize: '1rem', marginBottom: 4 }}>Cases by Practice Area</h3>
-          <span className="gold-rule" />
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {caseTypeData.map(([type, count]) => (
-              <div key={type}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4, fontSize: '0.78rem' }}>
-                  <span style={{ color: 'hsl(var(--foreground-muted))' }}>{type}</span>
-                  <span style={{ color: 'hsl(var(--primary))', fontWeight: 600 }}>{count}</span>
-                </div>
-                <div style={{ height: 6, background: 'rgba(200,149,42,0.1)', borderRadius: 999 }}>
-                  <div style={{ height: '100%', width: `${(count / maxCount) * 100}%`, background: 'linear-gradient(90deg, hsl(var(--primary)), hsl(var(--primary-shimmer)))', borderRadius: 999, transition: 'width 0.5s ease' }} />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
+        {attentionLoading ? (
+          <BlockSkeleton rows={2} />
+        ) : attentionError ? (
+          <BlockError
+            message="Could not check overdue tasks and stale matters."
+            onRetry={() => {
+              void tasksQ.refetch();
+              void casesQ.refetch();
+            }}
+          />
+        ) : overdueTasks.length === 0 && staleCases.length === 0 ? (
+          <Card>
+            <CardContent className="flex items-center gap-3 py-8 text-sm text-ink-muted">
+              <CheckSquare className="h-4 w-4 shrink-0 text-success" />
+              <span>No overdue tasks or stale cases require attention.</span>
+            </CardContent>
+          </Card>
+        ) : (
+          <Card>
+            <CardContent className="divide-y divide-hairline p-0">
+              {overdueTasks.map(task => {
+                const daysOverdue = Math.abs(getDaysUntil(task.deadline));
+                const relCase = task.caseId ? caseById.get(task.caseId) : undefined;
+                return (
+                  <Link
+                    key={`overdue-${task.id}`}
+                    to="/app/tasks"
+                    className="flex flex-col gap-2 px-5 py-3.5 transition-colors duration-150 hover:bg-row-hover sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {relCase && <span className="font-mono text-xs text-ink-700">{relCase.caseNo}</span>}
+                        <span className="text-sm font-medium text-ink-900">{task.title}</span>
+                      </div>
+                      <p className="text-xs text-ink-muted">
+                        Assigned to {task.assignedTo} · Due {formatKenyanDate(task.deadline)}
+                      </p>
+                    </div>
+                    <Badge variant="error" className="self-start sm:self-center">
+                      <AlertCircle className="h-3 w-3" aria-hidden="true" />
+                      Overdue · {daysOverdue}d
+                    </Badge>
+                  </Link>
+                );
+              })}
 
-      {/* Recent clients */}
-      <div className="lp-card" style={{ padding: 20 }}>
-        <h3 style={{ fontFamily: "'Libre Baskerville', serif", fontSize: '1rem', marginBottom: 4 }}>Recent Clients</h3>
-        <span className="gold-rule" />
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
-            <thead>
-              <tr>
-                {['Name', 'Case Type', 'Status', 'Priority', 'Location', 'Date Added'].map(h => (
-                  <th key={h} style={{ textAlign: 'left', padding: '8px 12px', color: 'hsl(var(--foreground-muted))', fontWeight: 600, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.05em', borderBottom: '1px solid rgba(200,149,42,0.12)' }}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {clients.slice(0, 5).map(c => (
-                <tr key={c.id} style={{ borderBottom: '1px solid rgba(200,149,42,0.06)', transition: 'background 0.15s' }}
-                  onMouseEnter={e => e.currentTarget.style.background = 'rgba(200,149,42,0.04)'}
-                  onMouseLeave={e => e.currentTarget.style.background = 'none'}
+              {staleCases.map(cs => (
+                <Link
+                  key={`stale-${cs.id}`}
+                  to={`/app/cases/${cs.id}`}
+                  className="flex flex-col gap-2 px-5 py-3.5 transition-colors duration-150 hover:bg-row-hover sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <td style={{ padding: '10px 12px', fontWeight: 500 }}>{c.name}</td>
-                  <td style={{ padding: '10px 12px', color: 'hsl(var(--foreground-muted))' }}>{c.caseType}</td>
-                  <td style={{ padding: '10px 12px' }}><span className={`badge badge-${c.status.toLowerCase()}`}>{c.status}</span></td>
-                  <td style={{ padding: '10px 12px' }}><span className={`badge badge-${c.priority.toLowerCase()}`}>{c.priority}</span></td>
-                  <td style={{ padding: '10px 12px', color: 'hsl(var(--foreground-muted))' }}>{c.location}</td>
-                  <td style={{ padding: '10px 12px', color: 'hsl(var(--foreground-muted))' }}>{c.date}</td>
-                </tr>
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-xs text-ink-700">{cs.caseNo}</span>
+                      <span className="text-sm font-medium text-ink-900">{cs.title}</span>
+                    </div>
+                    <p className="text-xs text-ink-muted">
+                      {cs.court} · Next date recorded as {formatKenyanDate(cs.nextHearing)}
+                    </p>
+                  </div>
+                  <Badge variant="warning" className="self-start sm:self-center">
+                    <Clock className="h-3 w-3" aria-hidden="true" />
+                    Needs new date
+                  </Badge>
+                </Link>
               ))}
-            </tbody>
-          </table>
+            </CardContent>
+          </Card>
+        )}
+      </section>
+
+      {/* Block 3: Recently opened */}
+      <section aria-labelledby="today-recent-heading" className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 id="today-recent-heading" className="text-[12px] font-semibold uppercase tracking-[0.08em] text-ink-muted font-sans">
+            Recently opened
+          </h2>
+          <Link to="/app/cases" className="text-xs font-medium text-ink-700 hover:text-ink-900">
+            All cases
+          </Link>
         </div>
-      </div>
+
+        {recentLoading ? (
+          <BlockSkeleton rows={3} />
+        ) : recentError ? (
+          <BlockError
+            message="Could not load recently opened cases."
+            onRetry={() => void casesQ.refetch()}
+          />
+        ) : recentCases.length === 0 ? (
+          <Card>
+            <CardContent className="flex items-center gap-3 py-8 text-sm text-ink-muted">
+              <FolderOpen className="h-4 w-4 shrink-0" />
+              <span>No cases have been opened yet.</span>
+            </CardContent>
+          </Card>
+        ) : (
+          <Card>
+            <CardContent className="divide-y divide-hairline p-0">
+              {recentCases.map(cs => (
+                <Link
+                  key={cs.id}
+                  to={`/app/cases/${cs.id}`}
+                  className="flex flex-col gap-2 px-5 py-3.5 transition-colors duration-150 hover:bg-row-hover sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-xs text-ink-700">{cs.caseNo}</span>
+                      <span className="text-sm font-medium text-ink-900">{cs.title}</span>
+                    </div>
+                    <p className="text-xs text-ink-muted">
+                      {clientById.get(cs.clientId) || 'Client'} · {cs.advocate} · {cs.court}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <CaseStageBadge stage={cs.stage} />
+                    <ArrowRight className="h-4 w-4 text-ink-muted" />
+                  </div>
+                </Link>
+              ))}
+            </CardContent>
+          </Card>
+        )}
+      </section>
     </div>
   );
 };

@@ -1,7 +1,18 @@
 import React from 'react';
-import { LogOut, Search, Bell } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { ChevronDown, Globe, LogOut, Search, Shield, User as UserIcon } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { useApp } from '@/contexts/AppContext';
+import { useFirmName } from '@/api/hooks';
+import { Seal } from '@/components/Seal';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Button } from '@/components/ui/button';
 
 interface TopBarProps {
   onSearchOpen: () => void;
@@ -9,99 +20,81 @@ interface TopBarProps {
 
 const TopBar: React.FC<TopBarProps> = ({ onSearchOpen }) => {
   const { user, logout } = useAuth();
-  const { tasks, hearings } = useApp();
+  const { data: firmName } = useFirmName();
+  const navigate = useNavigate();
 
-  const today = new Date();
-  const overdueTasks = tasks.filter(t => t.status !== 'Done' && new Date(t.deadline) < today).length;
-  const urgentHearings = hearings.filter(h => {
-    const d = new Date(h.date);
-    const diff = Math.ceil((d.getTime() - today.getTime()) / 86400000);
-    return diff >= 0 && diff <= 3;
-  }).length;
+  const roleText = user?.role === 'admin' ? 'Admin' : user?.role === 'attorney' ? 'Advocate' : 'Staff';
+
+  const handleSignOut = async () => {
+    await logout();
+    navigate('/sign-in');
+  };
 
   return (
-    <header style={{
-      height: 58,
-      background: 'hsl(var(--background-mid))',
-      borderBottom: '1px solid rgba(200,149,42,0.15)',
-      display: 'flex',
-      alignItems: 'center',
-      padding: '0 24px',
-      gap: 16,
-      position: 'sticky',
-      top: 0,
-      zIndex: 40,
-      flexShrink: 0,
-    }}>
-      {/* Logo */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 160 }}>
-        <span style={{ fontSize: 22 }}>⚖️</span>
-        <div>
-          <div style={{ fontFamily: "'Libre Baskerville', serif", fontSize: '0.95rem', fontWeight: 700, color: 'hsl(var(--primary))', lineHeight: 1 }}>
-            LEXIS PRO
-          </div>
-          <div style={{ fontSize: '0.58rem', letterSpacing: '0.1em', textTransform: 'uppercase', color: 'hsl(var(--foreground-muted))', lineHeight: 1 }}>
-            Kenya · Dashboard
-          </div>
-        </div>
+    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-hairline bg-surface px-3 sm:gap-4 sm:px-6">
+      <div className="flex min-w-0 flex-1 items-center gap-2 md:hidden">
+        <Seal size={20} />
+        <span className="truncate font-serif text-sm font-medium text-ink-900">
+          {firmName || 'Chambers of Demo & Associates'}
+        </span>
       </div>
 
-      <div style={{ flex: 1 }} />
-
-      {/* Search */}
-      <button
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        aria-label="Search records"
         onClick={onSearchOpen}
-        style={{
-          display: 'flex', alignItems: 'center', gap: 8, background: 'hsl(var(--background))',
-          border: '1px solid rgba(200,149,42,0.15)', borderRadius: 8, padding: '7px 14px',
-          cursor: 'pointer', color: 'hsl(var(--foreground-muted))', fontSize: '0.82rem',
-          transition: 'all 0.2s ease',
-        }}
-        onMouseEnter={e => { e.currentTarget.style.borderColor = 'rgba(200,149,42,0.4)'; e.currentTarget.style.color = 'hsl(var(--foreground))'; }}
-        onMouseLeave={e => { e.currentTarget.style.borderColor = 'rgba(200,149,42,0.15)'; e.currentTarget.style.color = 'hsl(var(--foreground-muted))'; }}
+        className="h-9 shrink-0 justify-center border-hairline bg-paper px-2.5 font-normal text-ink-muted hover:bg-row-hover hover:text-ink-900 sm:w-full sm:max-w-xs sm:justify-between sm:px-3"
       >
-        <Search size={14} />
-        <span>Global Search</span>
-        <span style={{ fontSize: '0.7rem', padding: '1px 5px', background: 'rgba(200,149,42,0.12)', borderRadius: 4, color: 'hsl(var(--primary))' }}>⌘K</span>
-      </button>
+        <span className="flex items-center gap-2 truncate">
+          <Search className="h-3.5 w-3.5 shrink-0" />
+          <span className="hidden truncate text-sm sm:inline">Search records…</span>
+        </span>
+        <kbd className="hidden rounded border border-hairline-strong bg-surface px-1.5 py-0.5 font-mono text-[11px] text-ink-muted sm:inline-block">
+          ⌘K
+        </kbd>
+      </Button>
 
-      {/* Alerts */}
-      {(overdueTasks > 0 || urgentHearings > 0) && (
-        <div style={{ display: 'flex', gap: 6 }}>
-          {overdueTasks > 0 && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 5, background: 'rgba(139,28,28,0.25)', border: '1px solid rgba(248,113,113,0.2)', borderRadius: 6, padding: '4px 10px', fontSize: '0.75rem', color: '#f87171' }}>
-              <Bell size={12} /> {overdueTasks} overdue task{overdueTasks > 1 ? 's' : ''}
-            </div>
-          )}
-          {urgentHearings > 0 && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 5, background: 'rgba(200,149,42,0.15)', border: '1px solid rgba(200,149,42,0.25)', borderRadius: 6, padding: '4px 10px', fontSize: '0.75rem', color: 'hsl(var(--primary))' }}>
-              ⚖️ {urgentHearings} hearing{urgentHearings > 1 ? 's' : ''} soon
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* User */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 12px', background: 'hsl(var(--background))', borderRadius: 8, border: '1px solid rgba(200,149,42,0.12)' }}>
-        <div style={{ width: 30, height: 30, borderRadius: '50%', background: 'rgba(200,149,42,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.8rem', fontWeight: 700, color: 'hsl(var(--primary))' }}>
-          {user?.name.charAt(0)}
-        </div>
-        <div>
-          <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'hsl(var(--foreground))', lineHeight: 1 }}>{user?.name}</div>
-          {user?.lskNumber && <div style={{ fontSize: '0.65rem', color: 'hsl(var(--foreground-muted))', lineHeight: 1.2 }}>{user.lskNumber}</div>}
-        </div>
-      </div>
-
-      {/* Logout */}
-      <button
-        onClick={logout}
-        title="Logout"
-        style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'hsl(var(--foreground-muted))', display: 'flex', alignItems: 'center', padding: 6, borderRadius: 6, transition: 'color 0.2s' }}
-        onMouseEnter={e => e.currentTarget.style.color = '#f87171'}
-        onMouseLeave={e => e.currentTarget.style.color = 'hsl(var(--foreground-muted))'}
-      >
-        <LogOut size={18} />
-      </button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            className="flex h-9 shrink-0 items-center gap-2 rounded-md border border-hairline bg-paper px-2.5 text-left transition-colors duration-150 hover:bg-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-medium text-primary-foreground">
+              {user?.name?.charAt(0) || 'A'}
+            </span>
+            <span className="hidden text-sm font-medium text-ink-900 sm:inline">{user?.name}</span>
+            <span className="hidden text-xs text-ink-muted md:inline">· {roleText}</span>
+            <ChevronDown className="h-3.5 w-3.5 text-ink-muted" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56 border-hairline bg-surface">
+          <DropdownMenuLabel className="font-normal">
+            <div className="text-sm font-medium text-ink-900">{user?.name}</div>
+            <div className="text-xs text-ink-muted">{user?.email}</div>
+          </DropdownMenuLabel>
+          <DropdownMenuSeparator className="bg-hairline" />
+          <DropdownMenuItem onClick={() => navigate('/app/account')} className="cursor-pointer">
+            <Shield className="mr-2 h-4 w-4 text-ink-700" />
+            <span>Account & security</span>
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => navigate('/app/today')} className="cursor-pointer">
+            <UserIcon className="mr-2 h-4 w-4 text-ink-700" />
+            <span>Today&apos;s diary</span>
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => navigate('/chambers')} className="cursor-pointer">
+            <Globe className="mr-2 h-4 w-4 text-ink-700" />
+            <span>View firm website</span>
+          </DropdownMenuItem>
+          <DropdownMenuSeparator className="bg-hairline" />
+          <DropdownMenuItem onClick={handleSignOut} className="cursor-pointer text-error focus:text-error">
+            <LogOut className="mr-2 h-4 w-4" />
+            <span>Sign out</span>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </header>
   );
 };

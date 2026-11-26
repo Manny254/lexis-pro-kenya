@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import tailwindcssAnimate from "tailwindcss-animate";
 
 export default {
   darkMode: ["class"],
@@ -8,14 +9,34 @@ export default {
     container: {
       center: true,
       padding: "2rem",
-      screens: { "2xl": "1400px" },
+      screens: {
+        sm: "640px",
+        md: "768px",
+        lg: "1024px",
+        xl: "1280px",
+      },
     },
     extend: {
       fontFamily: {
-        serif: ["'Libre Baskerville'", "Georgia", "serif"],
-        sans: ["'Outfit'", "system-ui", "sans-serif"],
+        serif: ["'Newsreader'", "Georgia", "serif"],
+        sans: ["'Geist'", "system-ui", "-apple-system", "sans-serif"],
+        mono: ["'Geist Mono'", "ui-monospace", "SFMono-Regular", "monospace"],
       },
       colors: {
+        paper: "hsl(var(--paper))",
+        surface: "hsl(var(--surface))",
+        "ink-900": "hsl(var(--ink-900))",
+        "ink-700": "hsl(var(--ink-700))",
+        "ink-muted": "hsl(var(--ink-muted))",
+        hairline: "hsl(var(--hairline))",
+        "hairline-strong": "hsl(var(--hairline-strong))",
+        "row-hover": "hsl(var(--row-hover))",
+        brass: "hsl(var(--brass))",
+        "brass-text": "hsl(var(--brass-text))",
+        success: "hsl(var(--success))",
+        warning: "hsl(var(--warning))",
+        error: "hsl(var(--error))",
+        info: "hsl(var(--info))",
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
@@ -24,8 +45,6 @@ export default {
         primary: {
           DEFAULT: "hsl(var(--primary))",
           foreground: "hsl(var(--primary-foreground))",
-          bright: "hsl(var(--primary-bright))",
-          shimmer: "hsl(var(--primary-shimmer))",
         },
         secondary: {
           DEFAULT: "hsl(var(--secondary))",
@@ -33,11 +52,11 @@ export default {
         },
         destructive: {
           DEFAULT: "hsl(var(--destructive))",
-          foreground: "hsl(var(--foreground))",
+          foreground: "hsl(var(--destructive-foreground))",
         },
         muted: {
           DEFAULT: "hsl(var(--muted))",
-          foreground: "hsl(var(--foreground-muted))",
+          foreground: "hsl(var(--muted-foreground))",
         },
         accent: {
           DEFAULT: "hsl(var(--accent))",
@@ -49,15 +68,8 @@ export default {
         },
         card: {
           DEFAULT: "hsl(var(--card))",
-          foreground: "hsl(var(--foreground))",
+          foreground: "hsl(var(--card-foreground))",
         },
-        "nav-mid": "hsl(var(--background-mid))",
-        success: "hsl(var(--success))",
-        "success-text": "hsl(var(--success-text))",
-        danger: "hsl(var(--danger))",
-        "danger-text": "hsl(var(--danger-text))",
-        "kenya-red": "hsl(var(--kenya-red))",
-        "kenya-green": "hsl(var(--kenya-green))",
         sidebar: {
           DEFAULT: "hsl(var(--sidebar-background))",
           foreground: "hsl(var(--sidebar-foreground))",
@@ -70,9 +82,11 @@ export default {
         },
       },
       borderRadius: {
-        lg: "var(--radius)",
-        md: "calc(var(--radius) - 2px)",
-        sm: "calc(var(--radius) - 4px)",
+        modal: "14px",
+        card: "10px",
+        lg: "10px",
+        md: "6px",
+        sm: "4px",
       },
       keyframes: {
         "accordion-down": {
@@ -83,26 +97,12 @@ export default {
           from: { height: "var(--radix-accordion-content-height)" },
           to: { height: "0" },
         },
-        "fade-in": {
-          from: { opacity: "0", transform: "translateY(10px)" },
-          to: { opacity: "1", transform: "translateY(0)" },
-        },
-        "scale-in": {
-          from: { opacity: "0", transform: "scale(0.94)" },
-          to: { opacity: "1", transform: "scale(1)" },
-        },
       },
       animation: {
-        "accordion-down": "accordion-down 0.2s ease-out",
-        "accordion-up": "accordion-up 0.2s ease-out",
-        "fade-in": "fade-in 0.4s ease-out",
-        "scale-in": "scale-in 0.25s ease-out",
-      },
-      backgroundImage: {
-        "hero-glow": "radial-gradient(ellipse at 70% 50%, rgba(28,47,94,0.7) 0%, transparent 65%)",
-        "gold-gradient": "linear-gradient(90deg, hsl(var(--primary)), hsl(var(--primary-shimmer)))",
+        "accordion-down": "accordion-down 0.16s ease-out",
+        "accordion-up": "accordion-up 0.16s ease-out",
       },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [tailwindcssAnimate],
 } satisfies Config;

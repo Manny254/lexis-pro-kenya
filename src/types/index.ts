@@ -55,7 +55,7 @@ export type HearingType = typeof HEARING_TYPES[number];
 
 export const DOC_TYPES = [
   'Court Pleading', 'Title Document', 'Contract', 'Affidavit',
-  'Correspondence', 'Evidence', 'Invoice', 'Other',
+  'Correspondence', 'Evidence', 'Other',
 ] as const;
 export type DocType = typeof DOC_TYPES[number];
 
@@ -106,6 +106,7 @@ export interface Case {
   filingDate: string;
   advocate: string;
   description: string;
+  lastOpened?: string;
 }
 
 export interface Hearing {
@@ -153,4 +154,98 @@ export interface Message {
   date: string;
   author: string;
   followUp?: string;
+}
+
+export type ConsentStatus = 'Granted' | 'Withdrawn';
+
+export interface ConsentRecord {
+  id: string;
+  entityType: 'client' | 'case';
+  entityId: string;
+  purpose: string;
+  lawfulBasis: string;
+  status: ConsentStatus;
+  recordedAt: string;
+  policyVersion: string;
+  recordedBy: string;
+}
+
+export type MemberStatus = 'Active' | 'Inactive';
+
+export interface TeamMember {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  status: MemberStatus;
+  joinedAt: string;
+  lskNumber?: string;
+}
+
+export interface PendingInvitation {
+  id: string;
+  email: string;
+  role: UserRole;
+  sentAt: string;
+  expiresAt: string;
+  token: string;
+  status: 'Pending' | 'Revoked' | 'Accepted';
+}
+
+export type AuditAction =
+  | 'Signed in'
+  | 'Signed out'
+  | 'Viewed record'
+  | 'Created record'
+  | 'Updated record'
+  | 'Deleted record'
+  | 'Recorded consent'
+  | 'Changed role'
+  | 'Invited member'
+  | 'Deactivated member'
+  | 'Exported firm data'
+  | 'Scheduled irreversible action'
+  | 'Cancelled irreversible action'
+  | 'Updated security';
+
+export interface AuditLogEntry {
+  id: string;
+  actorName: string;
+  actorEmail: string;
+  actorRole?: UserRole;
+  action: AuditAction;
+  recordLabel: string;
+  recordType: string;
+  timestamp: string;
+  hashPreview?: string;
+}
+
+export interface AuditChainStatus {
+  verified: boolean;
+  lastCheckedAt: string;
+  detail?: string;
+}
+
+export interface ExportRecord {
+  id: string;
+  createdAt: string;
+  runBy: string;
+  sha256: string;
+  recordCount: number;
+}
+
+export interface UserSession {
+  id: string;
+  device: string;
+  location: string;
+  lastActiveAt: string;
+  current: boolean;
+}
+
+export interface ScheduledDestructiveAction {
+  id: string;
+  type: 'delete_firm' | 'remove_last_admin';
+  targetLabel: string;
+  scheduledFor: string;
+  requestedBy: string;
 }

@@ -1,103 +1,99 @@
 import React, { useState } from 'react';
-import { X } from 'lucide-react';
+import { Calendar, FolderKanban, ShieldCheck } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Seal } from '@/components/Seal';
 
 interface OnboardingWizardProps {
+  open: boolean;
   onDone: () => void;
   userName: string;
 }
 
 const STEPS = [
   {
-    icon: '⚖️',
-    title: 'Welcome to Lexis Pro Kenya',
-    desc: 'Your premium legal practice management platform — built for LSK-certified advocates. Everything you need to run your firm, from a single dashboard.',
+    icon: ShieldCheck,
+    title: 'Your clients’ files stay yours',
+    desc: 'Every record in this workspace belongs strictly to your chambers. Client files, case notes, and consent entries stay private to your firm.',
   },
   {
-    icon: '👥',
-    title: 'Manage Your Clients',
-    desc: 'The Clients module lets you track every client, case type, priority, and status. Add intake notes protected by advocate-client privilege under the Advocates Act Cap 16.',
+    icon: Calendar,
+    title: 'Start your morning on Today',
+    desc: 'Today puts your hearings, court mentions, and overdue deadlines first so you know in seconds that nothing has been missed.',
   },
   {
-    icon: '📅',
-    title: 'Never Miss a Hearing',
-    desc: 'The Court Calendar gives you at-a-glance countdown timers for every scheduled hearing. Red alerts fire automatically for hearings within 3 days.',
-  },
-  {
-    icon: '🚀',
-    title: "You're Ready!",
-    desc: 'Your demo data is loaded. Explore all 8 modules. Use the Global Search to jump across clients, cases, and tasks instantly.',
+    icon: FolderKanban,
+    title: 'Keep every brief in order',
+    desc: 'Link clients, cases, documents, tasks, and communications in one quiet ledger, and jump anywhere with Ctrl/Cmd+K.',
   },
 ];
 
-const OnboardingWizard: React.FC<OnboardingWizardProps> = ({ onDone, userName }) => {
+const OnboardingWizard: React.FC<OnboardingWizardProps> = ({ open, onDone, userName }) => {
   const [step, setStep] = useState(0);
   const current = STEPS[step];
+  const Icon = current.icon;
   const isLast = step === STEPS.length - 1;
 
   return (
-    <div className="modal-overlay" style={{ zIndex: 300 }}>
-      <div className="modal-card animate-scale-in" style={{ maxWidth: 520, textAlign: 'center' }}>
-        <button onClick={onDone} style={{ position: 'absolute', top: 16, right: 16, background: 'none', border: 'none', cursor: 'pointer', color: 'hsl(var(--foreground-muted))' }}>
-          <X size={18} />
-        </button>
-
-        {/* Kenya flag decoration */}
-        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 20 }}>
-          <div style={{ display: 'flex', gap: 3, height: 32, alignItems: 'stretch', borderRadius: 4, overflow: 'hidden' }}>
-            {['#BB0000', '#006600', '#000000'].map(c => (
-              <div key={c} style={{ width: 12, background: c, height: '100%' }} />
-            ))}
+    <Dialog open={open} onOpenChange={v => { if (!v) onDone(); }}>
+      <DialogContent className="max-w-[480px]">
+        <DialogHeader className="space-y-3">
+          <div className="flex items-center gap-2 text-xs font-medium text-brass-text">
+            <Seal size={20} />
+            <span>Karibu, {userName.split(' ')[0]}</span>
           </div>
-        </div>
+          <div className="flex h-10 w-10 items-center justify-center rounded-md border border-hairline bg-paper text-ink-900">
+            <Icon className="h-5 w-5" />
+          </div>
+          <DialogTitle>{current.title}</DialogTitle>
+          <DialogDescription className="text-[15px] leading-6 text-ink-700">
+            {current.desc}
+          </DialogDescription>
+        </DialogHeader>
 
-        <div style={{ fontSize: 52, marginBottom: 16 }}>{current.icon}</div>
-
-        {step === 0 && (
-          <p style={{ color: 'hsl(var(--primary))', fontSize: '0.8rem', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 8 }}>
-            Karibu, {userName.split(' ')[0]}
-          </p>
-        )}
-
-        <h2 style={{ fontFamily: "'Libre Baskerville', serif", fontSize: '1.5rem', marginBottom: 12, lineHeight: 1.3 }}>
-          {current.title}
-        </h2>
-        <span className="gold-rule" style={{ margin: '0 auto 16px' }} />
-        <p style={{ color: 'hsl(var(--foreground-muted))', lineHeight: 1.7, maxWidth: 400, margin: '0 auto 28px', fontSize: '0.9rem' }}>
-          {current.desc}
-        </p>
-
-        {/* Step dots */}
-        <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginBottom: 24 }}>
-          {STEPS.map((_, i) => (
-            <div
-              key={i}
+        <div className="flex items-center gap-1.5 pt-2">
+          {STEPS.map((s, i) => (
+            <button
+              key={s.title}
+              type="button"
               onClick={() => setStep(i)}
-              style={{
-                width: i === step ? 20 : 8,
-                height: 8,
-                borderRadius: 999,
-                background: i === step ? 'hsl(var(--primary))' : 'rgba(200,149,42,0.25)',
-                transition: 'all 0.3s ease',
-                cursor: 'pointer',
-              }}
+              aria-label={`Step ${i + 1}`}
+              className={`h-1.5 rounded-full transition-all duration-150 ${
+                i === step ? 'w-6 bg-primary' : 'w-2 bg-hairline-strong'
+              }`}
             />
           ))}
         </div>
 
-        <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
-          {step > 0 && (
-            <button className="btn-ghost" onClick={() => setStep(s => s - 1)}>← Back</button>
+        <DialogFooter className="pt-2">
+          {step > 0 ? (
+            <Button type="button" variant="secondary" onClick={() => setStep(s => s - 1)}>
+              Back
+            </Button>
+          ) : (
+            <Button type="button" variant="ghost" onClick={onDone}>
+              Skip
+            </Button>
           )}
           {!isLast ? (
-            <button className="btn-primary" onClick={() => setStep(s => s + 1)}>Continue →</button>
+            <Button type="button" onClick={() => setStep(s => s + 1)}>
+              Continue
+            </Button>
           ) : (
-            <button className="btn-primary" onClick={onDone} style={{ background: 'hsl(var(--primary))', fontSize: '1rem', padding: '12px 28px' }}>
-              🚀 Enter Dashboard
-            </button>
+            <Button type="button" onClick={onDone}>
+              Open Today
+            </Button>
           )}
-        </div>
-      </div>
-    </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 };
 
