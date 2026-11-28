@@ -75,7 +75,7 @@ export const ClientFilePage: React.FC = () => {
             <span className="text-hairline-strong">·</span>
             <Link
               to="/app/clients"
-              className="text-xs font-medium text-ink-muted hover:text-ink-900"
+              className="rounded-sm text-xs font-medium text-ink-muted transition-colors duration-150 hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
               All clients
             </Link>
@@ -134,7 +134,7 @@ export const ClientFilePage: React.FC = () => {
                       <Link
                         key={cs.id}
                         to={`/app/cases/${cs.id}`}
-                        className="flex items-center justify-between gap-4 p-4 transition-colors duration-150 hover:bg-row-hover"
+                        className="flex items-center justify-between gap-4 p-4 transition-colors duration-150 hover:bg-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                       >
                         <div>
                           <div className="font-medium text-ink-900">{cs.title}</div>

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import { AlertTriangle, WifiOff } from 'lucide-react';
 import { toast } from '@/components/ui/sonner';
 import { useAuth } from '@/contexts/AuthContext';
@@ -13,10 +13,15 @@ import { SessionExpiredModal } from '@/components/SessionExpiredModal';
 
 export const AppShell: React.FC = () => {
   const { user, needsOnboarding, completeOnboarding } = useAuth();
+  const { pathname } = useLocation();
   const [searchOpen, setSearchOpen] = useState(false);
   const [online, setOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
   const scheduledQuery = useScheduledAction();
   const { cancelAction } = usePracticeMutations();
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -79,7 +84,7 @@ export const AppShell: React.FC = () => {
               type="button"
               onClick={handleCancelScheduled}
               disabled={cancelAction.isPending}
-              className="font-semibold underline underline-offset-2 hover:opacity-80"
+              className="rounded-sm font-semibold underline underline-offset-2 transition-opacity duration-150 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50"
             >
               Cancel
             </button>

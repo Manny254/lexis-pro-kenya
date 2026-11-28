@@ -17,6 +17,13 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { ConsentStatus } from '@/types';
 
@@ -170,15 +177,15 @@ export const ConsentPanel: React.FC<ConsentPanelProps> = ({ entityType, entityId
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="consent-status">Decision</Label>
-              <select
-                id="consent-status"
-                value={status}
-                onChange={e => setStatus(e.target.value as ConsentStatus)}
-                className="flex h-10 w-full rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
-              >
-                <option value="Granted">Granted</option>
-                <option value="Withdrawn">Withdrawn</option>
-              </select>
+              <Select value={status} onValueChange={val => setStatus(val as ConsentStatus)}>
+                <SelectTrigger id="consent-status">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Granted">Granted</SelectItem>
+                  <SelectItem value="Withdrawn">Withdrawn</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="consent-purpose">Purpose</Label>

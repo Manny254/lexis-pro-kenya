@@ -91,9 +91,9 @@ const ResetPasswordPage: React.FC = () => {
                 <p className="text-sm text-ink-muted">
                   Password reset links expire quickly to protect client files. Request a new link to continue.
                 </p>
-                <Link to="/forgot-password">
-                  <Button>Request a new reset link</Button>
-                </Link>
+                <Button asChild>
+                  <Link to="/forgot-password">Request a new reset link</Link>
+                </Button>
               </div>
             ) : done ? (
               <div className="space-y-4">
@@ -106,9 +106,9 @@ const ResetPasswordPage: React.FC = () => {
                 <p className="text-sm text-ink-muted">
                   Your password has been changed. Sign in with your new password and authenticator code.
                 </p>
-                <Link to="/sign-in">
-                  <Button>Sign in</Button>
-                </Link>
+                <Button asChild>
+                  <Link to="/sign-in">Sign in</Link>
+                </Button>
               </div>
             ) : (
               <form onSubmit={handleSubmit} noValidate className="space-y-4">

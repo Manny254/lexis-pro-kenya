@@ -57,10 +57,10 @@ const DashboardSidebar: React.FC = () => {
   const isAdmin = user?.role === 'admin';
 
   const linkClass = (isActive: boolean) =>
-    `flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors duration-150 ease-out min-[768px]:max-[1099px]:justify-center min-[768px]:max-[1099px]:px-0 ${
+    `flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium ring-offset-background transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 min-[768px]:max-[1099px]:justify-center min-[768px]:max-[1099px]:px-0 ${
       isActive
         ? 'bg-row-hover text-ink-900'
-        : 'text-ink-700 hover:bg-row-hover/70 hover:text-ink-900'
+        : 'text-ink-700 hover:bg-row-hover/70 hover:text-ink-900 active:bg-row-hover'
     }`;
 
   const handleMobileNav = (to: string) => {
@@ -148,8 +148,8 @@ const DashboardSidebar: React.FC = () => {
             <NavLink
               key={tab.to}
               to={tab.to}
-              className={`flex flex-1 flex-col items-center justify-center gap-0.5 py-1 text-[11px] font-medium ${
-                active ? 'text-ink-900' : 'text-ink-muted'
+              className={`flex flex-1 flex-col items-center justify-center gap-0.5 rounded-md py-1 text-[11px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
+                active ? 'text-ink-900' : 'text-ink-muted hover:text-ink-900 active:bg-row-hover'
               }`}
             >
               <Icon className="h-4 w-4" />
@@ -162,7 +162,7 @@ const DashboardSidebar: React.FC = () => {
           <SheetTrigger asChild>
             <button
               type="button"
-              className="flex flex-1 flex-col items-center justify-center gap-0.5 py-1 text-[11px] font-medium text-ink-muted"
+              className="flex flex-1 flex-col items-center justify-center gap-0.5 rounded-md py-1 text-[11px] font-medium text-ink-muted transition-colors duration-150 hover:text-ink-900 active:bg-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
               <MoreHorizontal className="h-4 w-4" />
               <span>More</span>
@@ -183,7 +183,7 @@ const DashboardSidebar: React.FC = () => {
                     key={item.to}
                     type="button"
                     onClick={() => handleMobileNav(item.to)}
-                    className="flex items-center gap-2 rounded-md border border-hairline bg-paper px-3 py-2.5 text-left text-sm font-medium text-ink-900 hover:bg-row-hover"
+                    className="flex items-center gap-2 rounded-md border border-hairline bg-paper px-3 py-2.5 text-left text-sm font-medium text-ink-900 transition-colors duration-150 hover:bg-row-hover active:bg-hairline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   >
                     <Icon className="h-4 w-4 text-ink-700" />
                     <span>{item.label}</span>
@@ -198,7 +198,7 @@ const DashboardSidebar: React.FC = () => {
                       key={item.to}
                       type="button"
                       onClick={() => handleMobileNav(item.to)}
-                      className="flex items-center gap-2 rounded-md border border-hairline bg-paper px-3 py-2.5 text-left text-sm font-medium text-ink-900 hover:bg-row-hover"
+                      className="flex items-center gap-2 rounded-md border border-hairline bg-paper px-3 py-2.5 text-left text-sm font-medium text-ink-900 transition-colors duration-150 hover:bg-row-hover active:bg-hairline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                     >
                       <Icon className="h-4 w-4 text-ink-700" />
                       <span>{item.label}</span>
@@ -208,7 +208,7 @@ const DashboardSidebar: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleMobileNav('/app/account')}
-                className="flex items-center gap-2 rounded-md border border-hairline bg-paper px-3 py-2.5 text-left text-sm font-medium text-ink-900 hover:bg-row-hover"
+                className="flex items-center gap-2 rounded-md border border-hairline bg-paper px-3 py-2.5 text-left text-sm font-medium text-ink-900 transition-colors duration-150 hover:bg-row-hover active:bg-hairline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
                 <Settings className="h-4 w-4 text-ink-700" />
                 <span>Account</span>
@@ -220,7 +220,7 @@ const DashboardSidebar: React.FC = () => {
                   await logout();
                   navigate('/sign-in');
                 }}
-                className="flex items-center gap-2 rounded-md border border-error/40 bg-paper px-3 py-2.5 text-left text-sm font-medium text-error hover:bg-error/10"
+                className="flex items-center gap-2 rounded-md border border-error/40 bg-paper px-3 py-2.5 text-left text-sm font-medium text-error transition-colors duration-150 hover:bg-error/10 active:bg-error/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
                 <LogOut className="h-4 w-4" />
                 <span>Sign out</span>

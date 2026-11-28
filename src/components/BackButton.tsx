@@ -30,7 +30,7 @@ export const BackButton: React.FC<BackButtonProps> = ({
       type="button"
       onClick={handleBack}
       className={cn(
-        'inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted transition-colors duration-150 hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm',
+        'inline-flex items-center gap-1.5 rounded-sm text-xs font-medium text-ink-muted ring-offset-background transition-colors duration-150 ease-out hover:text-ink-900 active:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
         className,
       )}
     >

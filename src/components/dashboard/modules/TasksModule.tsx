@@ -1,9 +1,11 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   Check,
   CheckSquare,
+  ExternalLink,
+  MoreHorizontal,
   Plus,
   RefreshCw,
   Search,
@@ -21,7 +23,6 @@ import {
 import { formatKenyanDate, getDaysUntil } from '@/lib/dates';
 import type { Priority, Task, TaskStatus } from '@/types';
 import { PageHeader } from '@/components/PageHeader';
-import { BackButton } from '@/components/BackButton';
 import { PaginationBar } from '@/components/PaginationBar';
 import { PriorityBadge, TaskStatusBadge } from '@/components/StatusBadge';
 import { UnsavedChangesDialog } from '@/components/UnsavedChangesDialog';
@@ -35,7 +36,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -45,8 +46,22 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
@@ -55,6 +70,7 @@ const PAGE_SIZE = 8;
 
 const TasksModule: React.FC = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const canDelete = user?.role === 'admin';
   const tasksQ = useTasks();
   const clientsQ = useClients();
@@ -248,7 +264,6 @@ const TasksModule: React.FC = () => {
       <PageHeader
         title="Tasks"
         subtitle="Deadlines, registry filings, and assigned chamber actions."
-        backLink={<BackButton fallback="/app/today" />}
         action={
           <div className="flex flex-wrap items-center gap-2">
             {selected.size > 0 && (
@@ -280,38 +295,44 @@ const TasksModule: React.FC = () => {
             className="pl-9"
           />
         </div>
-        <select
+        <Select
           value={statusFilter}
-          onChange={e => {
-            setStatusFilter(e.target.value as 'All' | TaskStatus);
+          onValueChange={val => {
+            setStatusFilter(val as 'All' | TaskStatus);
             setPage(1);
           }}
-          aria-label="Filter by status"
-          className="h-10 rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
         >
-          <option value="All">All statuses</option>
-          {(['Pending', 'In Progress', 'Done'] as const).map(s => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
-        <select
+          <SelectTrigger aria-label="Filter by status" className="w-full sm:w-[155px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="All">All statuses</SelectItem>
+            {(['Pending', 'In Progress', 'Done'] as const).map(s => (
+              <SelectItem key={s} value={s}>
+                {s}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
           value={priorityFilter}
-          onChange={e => {
-            setPriorityFilter(e.target.value as 'All' | Priority);
+          onValueChange={val => {
+            setPriorityFilter(val as 'All' | Priority);
             setPage(1);
           }}
-          aria-label="Filter by priority"
-          className="h-10 rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
         >
-          <option value="All">All priorities</option>
-          {(['High', 'Medium', 'Low'] as const).map(p => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger aria-label="Filter by priority" className="w-full sm:w-[155px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="All">All priorities</SelectItem>
+            {(['High', 'Medium', 'Low'] as const).map(p => (
+              <SelectItem key={p} value={p}>
+                {p}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       {/* Ledger */}
@@ -381,7 +402,7 @@ const TasksModule: React.FC = () => {
                   <TableHead>Priority</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Deadline</TableHead>
-                  {canDelete && <TableHead className="text-right">Actions</TableHead>}
+                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -404,7 +425,7 @@ const TasksModule: React.FC = () => {
                             onClick={() => void cycleTaskStatus.mutateAsync(t.id)}
                             aria-label={`Cycle status for ${t.title}`}
                             className={cn(
-                              'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors',
+                              'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
                               t.status === 'Done'
                                 ? 'border-success bg-success/15 text-success'
                                 : t.status === 'In Progress'
@@ -426,7 +447,7 @@ const TasksModule: React.FC = () => {
                             {client && (
                               <Link
                                 to={`/app/clients/${client.id}`}
-                                className="text-xs text-ink-muted hover:text-ink-900 hover:underline"
+                                className="rounded-sm text-xs text-ink-muted transition-colors duration-150 hover:text-ink-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                               >
                                 {client.name}
                               </Link>
@@ -443,7 +464,7 @@ const TasksModule: React.FC = () => {
                           type="button"
                           onClick={() => void cycleTaskStatus.mutateAsync(t.id)}
                           title="Click to advance task status"
-                          className="cursor-pointer"
+                          className="cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                         >
                           <TaskStatusBadge status={t.status} />
                         </button>
@@ -460,19 +481,51 @@ const TasksModule: React.FC = () => {
                           </span>
                         )}
                       </TableCell>
-                      {canDelete && (
-                        <TableCell className="text-right">
-                          <Button
-                            variant="ghost"
-                            size="iconSm"
-                            aria-label={`Remove ${t.title}`}
-                            className="text-error hover:bg-error/10 hover:text-error"
-                            onClick={() => setConfirmDelete(t)}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        </TableCell>
-                      )}
+                      <TableCell className="text-right">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="iconSm"
+                              aria-label={`Actions for ${t.title}`}
+                              className="text-ink-muted hover:text-ink-900"
+                            >
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => void cycleTaskStatus.mutateAsync(t.id)}>
+                              <Check className="h-3.5 w-3.5 text-ink-700" />
+                              Advance status
+                            </DropdownMenuItem>
+                            {client && (
+                              <DropdownMenuItem onClick={() => navigate(`/app/clients/${client.id}`)}>
+                                <ExternalLink className="h-3.5 w-3.5 text-ink-700" />
+                                Open client file
+                              </DropdownMenuItem>
+                            )}
+                            {t.caseId && (
+                              <DropdownMenuItem onClick={() => navigate(`/app/cases/${t.caseId}`)}>
+                                <ExternalLink className="h-3.5 w-3.5 text-ink-700" />
+                                Open case file
+                              </DropdownMenuItem>
+                            )}
+                            {canDelete && (
+                              <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                  onClick={() => setConfirmDelete(t)}
+                                  className="text-error focus:bg-error/10 focus:text-error"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                  Delete
+                                </DropdownMenuItem>
+                              </>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
                     </TableRow>
                   );
                 })}
@@ -493,14 +546,18 @@ const TasksModule: React.FC = () => {
                         type="button"
                         onClick={() => void cycleTaskStatus.mutateAsync(t.id)}
                         aria-label={`Cycle status for ${t.title}`}
-                        className={cn(
-                          'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border',
-                          t.status === 'Done'
-                            ? 'border-success bg-success/15 text-success'
-                            : 'border-hairline-strong bg-surface text-transparent',
-                        )}
+                        className="relative -m-2.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                       >
-                        <Check className="h-3 w-3" />
+                        <span
+                          className={cn(
+                            'flex h-5 w-5 items-center justify-center rounded-full border transition-colors duration-150',
+                            t.status === 'Done'
+                              ? 'border-success bg-success/15 text-success'
+                              : 'border-hairline-strong bg-surface text-transparent',
+                          )}
+                        >
+                          <Check className="h-3 w-3" />
+                        </span>
                       </button>
                       <div>
                         <div className={cn('font-medium text-ink-900', t.status === 'Done' && 'line-through text-ink-muted')}>
@@ -512,33 +569,66 @@ const TasksModule: React.FC = () => {
                         </div>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => void cycleTaskStatus.mutateAsync(t.id)}
-                      title="Tap to advance task status"
-                      aria-label={`Advance status for ${t.title}`}
-                    >
-                      <TaskStatusBadge status={t.status} />
-                    </button>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div className="flex items-center gap-2">
-                      <PriorityBadge priority={t.priority} />
-                      <span className={cn('tabular-nums', overdue ? 'font-medium text-error' : 'text-ink-muted')}>
-                        {overdue ? `Overdue · ${formatKenyanDate(t.deadline)}` : formatKenyanDate(t.deadline)}
-                      </span>
-                    </div>
-                    {canDelete && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="text-error hover:bg-error/10 hover:text-error"
-                        onClick={() => setConfirmDelete(t)}
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => void cycleTaskStatus.mutateAsync(t.id)}
+                        title="Tap to advance task status"
+                        aria-label={`Advance status for ${t.title}`}
+                        className="inline-flex min-h-[44px] items-center rounded-full px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        Remove
-                      </Button>
-                    )}
+                        <TaskStatusBadge status={t.status} />
+                      </button>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="iconSm"
+                            aria-label={`Actions for ${t.title}`}
+                            className="h-11 w-11 text-ink-muted hover:text-ink-900"
+                          >
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => void cycleTaskStatus.mutateAsync(t.id)}>
+                            <Check className="h-3.5 w-3.5 text-ink-700" />
+                            Advance status
+                          </DropdownMenuItem>
+                          {client && (
+                            <DropdownMenuItem onClick={() => navigate(`/app/clients/${client.id}`)}>
+                              <ExternalLink className="h-3.5 w-3.5 text-ink-700" />
+                              Open client file
+                            </DropdownMenuItem>
+                          )}
+                          {t.caseId && (
+                            <DropdownMenuItem onClick={() => navigate(`/app/cases/${t.caseId}`)}>
+                              <ExternalLink className="h-3.5 w-3.5 text-ink-700" />
+                              Open case file
+                            </DropdownMenuItem>
+                          )}
+                          {canDelete && (
+                            <>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                onClick={() => setConfirmDelete(t)}
+                                className="text-error focus:bg-error/10 focus:text-error"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                Delete
+                              </DropdownMenuItem>
+                            </>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <PriorityBadge priority={t.priority} />
+                    <span className={cn('tabular-nums', overdue ? 'font-medium text-error' : 'text-ink-muted')}>
+                      {overdue ? `Overdue · ${formatKenyanDate(t.deadline)}` : formatKenyanDate(t.deadline)}
+                    </span>
                   </div>
                 </div>
               );
@@ -588,35 +678,45 @@ const TasksModule: React.FC = () => {
 
               <div className="space-y-1.5">
                 <Label htmlFor="task-assignee">Assigned to</Label>
-                <select
-                  id="task-assignee"
-                  value={form.assignedTo}
-                  onChange={e => setForm(f => ({ ...f, assignedTo: e.target.value }))}
-                  className="flex h-10 w-full rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                <Select
+                  value={form.assignedTo || '__default__'}
+                  onValueChange={val =>
+                    setForm(f => ({ ...f, assignedTo: val === '__default__' ? '' : val }))
+                  }
                 >
-                  <option value="">Default ({user?.name || 'Firm member'})</option>
-                  {teamMembers.map(m => (
-                    <option key={m.id} value={m.name}>
-                      {m.name}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id="task-assignee">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__default__">
+                      Default ({user?.name || 'Firm member'})
+                    </SelectItem>
+                    {teamMembers.map(m => (
+                      <SelectItem key={m.id} value={m.name}>
+                        {m.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1.5">
                 <Label htmlFor="task-priority">Priority</Label>
-                <select
-                  id="task-priority"
+                <Select
                   value={form.priority}
-                  onChange={e => setForm(f => ({ ...f, priority: e.target.value as Priority }))}
-                  className="flex h-10 w-full rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                  onValueChange={val => setForm(f => ({ ...f, priority: val as Priority }))}
                 >
-                  {(['High', 'Medium', 'Low'] as const).map(p => (
-                    <option key={p} value={p}>
-                      {p}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id="task-priority">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(['High', 'Medium', 'Low'] as const).map(p => (
+                      <SelectItem key={p} value={p}>
+                        {p}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1.5">
@@ -640,36 +740,46 @@ const TasksModule: React.FC = () => {
 
               <div className="space-y-1.5">
                 <Label htmlFor="task-client">Client (optional)</Label>
-                <select
-                  id="task-client"
-                  value={form.clientId}
-                  onChange={e => setForm(f => ({ ...f, clientId: e.target.value, caseId: '' }))}
-                  className="flex h-10 w-full rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                <Select
+                  value={form.clientId || '__none__'}
+                  onValueChange={val =>
+                    setForm(f => ({ ...f, clientId: val === '__none__' ? '' : val, caseId: '' }))
+                  }
                 >
-                  <option value="">None</option>
-                  {clients.map(c => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id="task-client">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__">None</SelectItem>
+                    {clients.map(c => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1.5">
                 <Label htmlFor="task-case">Related case (optional)</Label>
-                <select
-                  id="task-case"
-                  value={form.caseId}
-                  onChange={e => setForm(f => ({ ...f, caseId: e.target.value }))}
-                  className="flex h-10 w-full rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                <Select
+                  value={form.caseId || '__none__'}
+                  onValueChange={val =>
+                    setForm(f => ({ ...f, caseId: val === '__none__' ? '' : val }))
+                  }
                 >
-                  <option value="">None</option>
-                  {clientCases.map(c => (
-                    <option key={c.id} value={c.id}>
-                      {c.caseNo} — {c.title}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id="task-case">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__">None</SelectItem>
+                    {clientCases.map(c => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.caseNo} — {c.title}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </div>
 
@@ -698,18 +808,18 @@ const TasksModule: React.FC = () => {
       <AlertDialog open={!!confirmDelete} onOpenChange={v => { if (!v) setConfirmDelete(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Remove task?</AlertDialogTitle>
+            <AlertDialogTitle>Delete task &ldquo;{confirmDelete?.title}&rdquo;?</AlertDialogTitle>
             <AlertDialogDescription>
-              This removes {confirmDelete?.title} from the task ledger. You can undo immediately from the notification.
+              This deletes &ldquo;{confirmDelete?.title}&rdquo; (assigned to {confirmDelete?.assignedTo}) from the task ledger. You can undo this immediately from the notification.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleConfirmDelete}
-              className="border border-error bg-error text-paper hover:bg-error/90"
+              className={buttonVariants({ variant: 'destructiveSolid' })}
             >
-              Remove task
+              Delete task
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

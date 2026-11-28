@@ -54,10 +54,13 @@ const ForgotPasswordPage: React.FC = () => {
                 </h1>
                 <p className="text-sm text-ink-700">{submittedMsg}</p>
                 <div className="flex flex-wrap items-center gap-3 pt-2">
-                  <Link to="/sign-in">
-                    <Button>Back to sign in</Button>
-                  </Link>
-                  <Link to="/reset-password/valid-token" className="text-xs text-ink-muted hover:text-ink-900 hover:underline">
+                  <Button asChild>
+                    <Link to="/sign-in">Back to sign in</Link>
+                  </Button>
+                  <Link
+                    to="/reset-password/valid-token"
+                    className="rounded-sm text-xs text-ink-muted transition-colors duration-150 hover:text-ink-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  >
                     Preview reset link
                   </Link>
                 </div>
@@ -97,7 +100,7 @@ const ForgotPasswordPage: React.FC = () => {
 
                 <Link
                   to="/sign-in"
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted hover:text-ink-900"
+                  className="inline-flex items-center gap-1.5 rounded-sm text-xs font-medium text-ink-muted transition-colors duration-150 hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   Back to sign in

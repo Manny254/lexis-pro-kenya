@@ -12,7 +12,6 @@ import { verifyExportReauth } from '@/api/admin';
 import { usePastExports, usePracticeMutations } from '@/api/hooks';
 import { formatEATDateTime } from '@/lib/dates';
 import type { ExportRecord } from '@/types';
-import { BackButton } from '@/components/BackButton';
 import { PageHeader } from '@/components/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -26,6 +25,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
 import { Label } from '@/components/ui/label';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 const ExportPage: React.FC = () => {
@@ -113,15 +113,13 @@ const ExportPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="max-w-[820px] space-y-6">
       <PageHeader
         title="Export"
         subtitle="Take a complete, portable copy of your firm's records at any time."
-        showSeal={false}
-        backLink={<BackButton fallback="/app/today" />}
       />
 
-      <Card className="max-w-2xl">
+      <Card>
         <CardContent className="space-y-5 p-6">
           <div className="space-y-2">
             <h2 className="font-serif text-[22px] font-medium leading-[30px] text-ink-900">
@@ -194,40 +192,77 @@ const ExportPage: React.FC = () => {
       </Card>
 
       {/* Past exports */}
-      <Card>
-        <CardHeader>
+      <Card className="overflow-hidden">
+        <CardHeader className="px-6 pt-6 pb-4">
           <CardTitle className="text-base font-medium">Past exports</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
-          {pastExports.length === 0 ? (
+          {pastQ.isLoading ? (
+            <div className="space-y-3 px-6 pb-6">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+          ) : pastQ.isError ? (
+            <div className="flex items-center justify-between gap-4 px-6 pb-6">
+              <span className="flex items-center gap-2 text-sm text-error">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                Could not load past exports.
+              </span>
+              <Button variant="secondary" size="sm" onClick={() => pastQ.refetch()}>
+                <RefreshCw className="h-3.5 w-3.5" />
+                Retry
+              </Button>
+            </div>
+          ) : pastExports.length === 0 ? (
             <p className="px-6 pb-6 text-sm text-ink-muted">No exports have been generated yet.</p>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-surface">
-                  <TableHead>Generated</TableHead>
-                  <TableHead>Requested by</TableHead>
-                  <TableHead>Records</TableHead>
-                  <TableHead>SHA-256 checksum</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              <div className="hidden sm:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="hover:bg-surface">
+                      <TableHead className="whitespace-nowrap pl-6">Generated</TableHead>
+                      <TableHead className="whitespace-nowrap">Requested by</TableHead>
+                      <TableHead className="whitespace-nowrap">Records</TableHead>
+                      <TableHead className="whitespace-nowrap pr-6">SHA-256 checksum</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {pastExports.map(exp => (
+                      <TableRow key={exp.id}>
+                        <TableCell className="whitespace-nowrap pl-6 text-xs text-ink-700 tabular-nums">
+                          {formatEATDateTime(exp.createdAt)}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-ink-900">{exp.runBy}</TableCell>
+                        <TableCell className="whitespace-nowrap font-mono text-xs text-ink-700 tabular-nums">
+                          {exp.recordCount}
+                        </TableCell>
+                        <TableCell className="max-w-[240px] truncate pr-6 font-mono text-xs text-ink-muted">
+                          {exp.sha256}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+
+              <div className="divide-y divide-hairline border-t border-hairline sm:hidden">
                 {pastExports.map(exp => (
-                  <TableRow key={exp.id}>
-                    <TableCell className="text-xs text-ink-700 tabular-nums">
+                  <div key={exp.id} className="space-y-1.5 px-6 py-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-medium text-ink-900">{exp.runBy}</span>
+                      <span className="font-mono text-xs text-ink-700 tabular-nums">
+                        {exp.recordCount} records
+                      </span>
+                    </div>
+                    <p className="text-xs text-ink-muted tabular-nums">
                       {formatEATDateTime(exp.createdAt)}
-                    </TableCell>
-                    <TableCell className="text-ink-900">{exp.runBy}</TableCell>
-                    <TableCell className="font-mono text-xs text-ink-700 tabular-nums">
-                      {exp.recordCount}
-                    </TableCell>
-                    <TableCell className="max-w-xs truncate font-mono text-xs text-ink-muted">
-                      {exp.sha256}
-                    </TableCell>
-                  </TableRow>
+                    </p>
+                    <p className="truncate font-mono text-[11px] text-ink-muted">{exp.sha256}</p>
+                  </div>
                 ))}
-              </TableBody>
-            </Table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

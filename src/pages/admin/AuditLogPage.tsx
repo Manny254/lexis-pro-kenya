@@ -3,12 +3,18 @@ import { AlertCircle, RefreshCw, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { useAuditLogs, useChainStatus, usePracticeMutations, useTeamMembers } from '@/api/hooks';
 import { formatEATDateTime, formatEATTime, formatKenyanDate } from '@/lib/dates';
 import type { AuditLogEntry, UserRole } from '@/types';
-import { BackButton } from '@/components/BackButton';
 import { PageHeader } from '@/components/PageHeader';
 import { RoleBadge } from '@/components/StatusBadge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 
 const ACTION_TYPES = [
@@ -73,12 +79,10 @@ const AuditLogPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="max-w-[880px] space-y-6">
       <PageHeader
         title="Audit log"
         subtitle="Read-only record of access, record changes, consent entries, and security actions."
-        showSeal={false}
-        backLink={<BackButton fallback="/app/today" />}
       />
 
       {/* Integrity bar */}
@@ -132,44 +136,47 @@ const AuditLogPage: React.FC = () => {
 
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-3">
-        <select
-          aria-label="Filter by person"
-          value={actorFilter}
-          onChange={e => setActorFilter(e.target.value)}
-          className="h-10 rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
-        >
-          <option value="ALL">All people</option>
-          {actorNames.map(name => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </select>
+        <Select value={actorFilter} onValueChange={setActorFilter}>
+          <SelectTrigger aria-label="Filter by person" className="w-full sm:w-[190px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL">All people</SelectItem>
+            {actorNames.map(name => (
+              <SelectItem key={name} value={name}>
+                {name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
 
-        <select
-          aria-label="Filter by action"
-          value={actionFilter}
-          onChange={e => setActionFilter(e.target.value)}
-          className="h-10 rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
-        >
-          {ACTION_TYPES.map(a => (
-            <option key={a} value={a}>
-              {a === 'ALL' ? 'All actions' : a}
-            </option>
-          ))}
-        </select>
+        <Select value={actionFilter} onValueChange={setActionFilter}>
+          <SelectTrigger aria-label="Filter by action" className="w-full sm:w-[210px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {ACTION_TYPES.map(a => (
+              <SelectItem key={a} value={a}>
+                {a === 'ALL' ? 'All actions' : a}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
 
-        <select
-          aria-label="Filter by date range"
+        <Select
           value={rangeFilter}
-          onChange={e => setRangeFilter(e.target.value as 'all' | 'today' | '7d' | '30d')}
-          className="h-10 rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+          onValueChange={val => setRangeFilter(val as 'all' | 'today' | '7d' | '30d')}
         >
-          <option value="all">All dates</option>
-          <option value="today">Today</option>
-          <option value="7d">Last 7 days</option>
-          <option value="30d">Last 30 days</option>
-        </select>
+          <SelectTrigger aria-label="Filter by date range" className="w-full sm:w-[160px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All dates</SelectItem>
+            <SelectItem value="today">Today</SelectItem>
+            <SelectItem value="7d">Last 7 days</SelectItem>
+            <SelectItem value="30d">Last 30 days</SelectItem>
+          </SelectContent>
+        </Select>
 
         {(actorFilter !== 'ALL' || actionFilter !== 'ALL' || rangeFilter !== 'all') && (
           <Button variant="link" size="sm" onClick={clearFilters}>

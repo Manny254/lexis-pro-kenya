@@ -1,6 +1,17 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertCircle, Edit2, Plus, RefreshCw, Search, Trash2, Users } from 'lucide-react';
+import {
+  AlertCircle,
+  ChevronRight,
+  Edit2,
+  Eye,
+  MoreHorizontal,
+  Plus,
+  RefreshCw,
+  Search,
+  Trash2,
+  Users,
+} from 'lucide-react';
 import { toast } from '@/components/ui/sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { useClients, usePracticeMutations } from '@/api/hooks';
@@ -14,7 +25,6 @@ import {
   type Priority,
 } from '@/types';
 import { PageHeader } from '@/components/PageHeader';
-import { BackButton } from '@/components/BackButton';
 import { CLIENTS_PRIVILEGED_NOTE } from '@/content/claims';
 import { PaginationBar } from '@/components/PaginationBar';
 import { ClientStatusBadge, PriorityBadge } from '@/components/StatusBadge';
@@ -29,7 +39,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -39,8 +49,22 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
@@ -241,66 +265,78 @@ export const ClientFormDialog: React.FC<ClientFormDialogProps> = ({ open, client
 
               <div className="space-y-1.5">
                 <Label htmlFor="client-county">County</Label>
-                <select
-                  id="client-county"
+                <Select
                   value={form.location}
-                  onChange={e => setForm(f => ({ ...f, location: e.target.value }))}
-                  className="flex h-10 w-full rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                  onValueChange={val => setForm(f => ({ ...f, location: val }))}
                 >
-                  {KENYAN_COUNTIES.map(c => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id="client-county">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {KENYAN_COUNTIES.map(c => (
+                      <SelectItem key={c} value={c}>
+                        {c}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1.5">
                 <Label htmlFor="client-casetype">Practice area</Label>
-                <select
-                  id="client-casetype"
+                <Select
                   value={form.caseType}
-                  onChange={e => setForm(f => ({ ...f, caseType: e.target.value as CaseType }))}
-                  className="flex h-10 w-full rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                  onValueChange={val => setForm(f => ({ ...f, caseType: val as CaseType }))}
                 >
-                  {CASE_TYPES.map(t => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id="client-casetype">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {CASE_TYPES.map(t => (
+                      <SelectItem key={t} value={t}>
+                        {t}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1.5">
                 <Label htmlFor="client-status">Status</Label>
-                <select
-                  id="client-status"
+                <Select
                   value={form.status}
-                  onChange={e => setForm(f => ({ ...f, status: e.target.value as ClientStatus }))}
-                  className="flex h-10 w-full rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                  onValueChange={val => setForm(f => ({ ...f, status: val as ClientStatus }))}
                 >
-                  {(['Active', 'Consultation', 'Closed'] as const).map(s => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id="client-status">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(['Active', 'Consultation', 'Closed'] as const).map(s => (
+                      <SelectItem key={s} value={s}>
+                        {s}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1.5">
                 <Label htmlFor="client-priority">Priority</Label>
-                <select
-                  id="client-priority"
+                <Select
                   value={form.priority}
-                  onChange={e => setForm(f => ({ ...f, priority: e.target.value as Priority }))}
-                  className="flex h-10 w-full rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                  onValueChange={val => setForm(f => ({ ...f, priority: val as Priority }))}
                 >
-                  {(['High', 'Medium', 'Low'] as const).map(p => (
-                    <option key={p} value={p}>
-                      {p}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id="client-priority">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(['High', 'Medium', 'Low'] as const).map(p => (
+                      <SelectItem key={p} value={p}>
+                        {p}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1.5">
@@ -434,7 +470,6 @@ const ClientsModule: React.FC = () => {
       <PageHeader
         title="Clients"
         subtitle="Active retainers, consultations, and closed client files."
-        backLink={<BackButton fallback="/app/today" />}
         action={
           canEdit && (
             <Button onClick={() => setShowAdd(true)}>
@@ -460,38 +495,44 @@ const ClientsModule: React.FC = () => {
             className="pl-9"
           />
         </div>
-        <select
+        <Select
           value={statusFilter}
-          onChange={e => {
-            setStatusFilter(e.target.value as 'All' | ClientStatus);
+          onValueChange={val => {
+            setStatusFilter(val as 'All' | ClientStatus);
             setPage(1);
           }}
-          aria-label="Filter by status"
-          className="h-10 rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
         >
-          <option value="All">All statuses</option>
-          {(['Active', 'Consultation', 'Closed'] as const).map(s => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
-        <select
+          <SelectTrigger aria-label="Filter by status" className="w-full sm:w-[155px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="All">All statuses</SelectItem>
+            {(['Active', 'Consultation', 'Closed'] as const).map(s => (
+              <SelectItem key={s} value={s}>
+                {s}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
           value={typeFilter}
-          onChange={e => {
-            setTypeFilter(e.target.value as 'All' | CaseType);
+          onValueChange={val => {
+            setTypeFilter(val as 'All' | CaseType);
             setPage(1);
           }}
-          aria-label="Filter by practice area"
-          className="h-10 rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
         >
-          <option value="All">All practice areas</option>
-          {CASE_TYPES.map(t => (
-            <option key={t} value={t}>
-              {t}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger aria-label="Filter by practice area" className="w-full sm:w-[195px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="All">All practice areas</SelectItem>
+            {CASE_TYPES.map(t => (
+              <SelectItem key={t} value={t}>
+                {t}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         {canEdit && selected.size > 0 && (
           <Button variant="destructive" size="sm" onClick={handleBulkDelete}>
             <Trash2 className="h-3.5 w-3.5" />
@@ -577,10 +618,22 @@ const ClientsModule: React.FC = () => {
                 {paged.map(c => (
                   <TableRow
                     key={c.id}
-                    className="cursor-pointer"
+                    tabIndex={0}
+                    role="link"
+                    aria-label={`Open client ${c.name}`}
                     onClick={() => navigate(`/app/clients/${c.id}`)}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        navigate(`/app/clients/${c.id}`);
+                      }
+                    }}
+                    className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                   >
-                    <TableCell onClick={e => e.stopPropagation()}>
+                    <TableCell
+                      onClick={e => e.stopPropagation()}
+                      onKeyDown={e => e.stopPropagation()}
+                    >
                       <Checkbox
                         checked={selected.has(c.id)}
                         onCheckedChange={() => toggleSelect(c.id)}
@@ -588,7 +641,14 @@ const ClientsModule: React.FC = () => {
                       />
                     </TableCell>
                     <TableCell>
-                      <div className="font-medium text-ink-900">{c.name}</div>
+                      <Link
+                        to={`/app/clients/${c.id}`}
+                        tabIndex={-1}
+                        onClick={e => e.stopPropagation()}
+                        className="font-medium text-ink-900 hover:underline"
+                      >
+                        {c.name}
+                      </Link>
                       <div className="font-mono text-xs text-ink-muted">{c.lskRef}</div>
                     </TableCell>
                     <TableCell className="text-ink-700">{c.caseType}</TableCell>
@@ -601,26 +661,42 @@ const ClientsModule: React.FC = () => {
                     <TableCell className="text-ink-700">{c.location}</TableCell>
                     <TableCell className="text-ink-muted tabular-nums">{formatKenyanDate(c.date)}</TableCell>
                     {canEdit && (
-                      <TableCell className="text-right" onClick={e => e.stopPropagation()}>
-                        <div className="inline-flex items-center gap-1">
-                          <Button
-                            variant="ghost"
-                            size="iconSm"
-                            aria-label={`Edit ${c.name}`}
-                            onClick={() => setEditing(c)}
-                          >
-                            <Edit2 className="h-3.5 w-3.5" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="iconSm"
-                            aria-label={`Remove ${c.name}`}
-                            className="text-error hover:bg-error/10 hover:text-error"
-                            onClick={() => setConfirmDelete(c)}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
+                      <TableCell
+                        className="text-right"
+                        onClick={e => e.stopPropagation()}
+                        onKeyDown={e => e.stopPropagation()}
+                      >
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="iconSm"
+                              aria-label={`Actions for ${c.name}`}
+                              className="text-ink-muted hover:text-ink-900"
+                            >
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => navigate(`/app/clients/${c.id}`)}>
+                              <Eye className="h-3.5 w-3.5 text-ink-700" />
+                              Open
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => setEditing(c)}>
+                              <Edit2 className="h-3.5 w-3.5 text-ink-700" />
+                              Edit
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              onClick={() => setConfirmDelete(c)}
+                              className="text-error focus:bg-error/10 focus:text-error"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Delete
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </TableCell>
                     )}
                   </TableRow>
@@ -632,17 +708,20 @@ const ClientsModule: React.FC = () => {
           {/* Mobile stacked cards (<640px) */}
           <div className="divide-y divide-hairline sm:hidden">
             {paged.map(c => (
-              <div key={c.id} className="space-y-2 p-4">
+              <div key={c.id} className="flex items-start gap-2 p-4">
                 <Link
                   to={`/app/clients/${c.id}`}
-                  className="block space-y-2 rounded-sm transition-colors duration-150 hover:bg-row-hover"
+                  className="min-w-0 flex-1 space-y-2 rounded-sm p-1 -m-1 transition-colors duration-150 hover:bg-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="font-medium text-ink-900">{c.name}</div>
+                    <div className="min-w-0">
+                      <div className="truncate font-medium text-ink-900">{c.name}</div>
                       <div className="font-mono text-xs text-ink-muted">{c.lskRef}</div>
                     </div>
-                    <ClientStatusBadge status={c.status} />
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <ClientStatusBadge status={c.status} />
+                      <ChevronRight className="h-4 w-4 text-ink-muted" aria-hidden="true" />
+                    </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
                     <span>{c.caseType}</span>
@@ -653,21 +732,37 @@ const ClientsModule: React.FC = () => {
                   </div>
                 </Link>
                 {canEdit && (
-                  <div className="flex items-center gap-2 pt-1">
-                    <Button variant="secondary" size="sm" onClick={() => setEditing(c)}>
-                      <Edit2 className="h-3.5 w-3.5" />
-                      Edit
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="text-error hover:bg-error/10 hover:text-error"
-                      onClick={() => setConfirmDelete(c)}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      Remove
-                    </Button>
-                  </div>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="iconSm"
+                        aria-label={`Actions for ${c.name}`}
+                        className="shrink-0 text-ink-muted hover:text-ink-900"
+                      >
+                        <MoreHorizontal className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onClick={() => navigate(`/app/clients/${c.id}`)}>
+                        <Eye className="h-3.5 w-3.5 text-ink-700" />
+                        Open
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => setEditing(c)}>
+                        <Edit2 className="h-3.5 w-3.5 text-ink-700" />
+                        Edit
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        onClick={() => setConfirmDelete(c)}
+                        className="text-error focus:bg-error/10 focus:text-error"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Delete
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 )}
               </div>
             ))}
@@ -706,18 +801,18 @@ const ClientsModule: React.FC = () => {
       <AlertDialog open={!!confirmDelete} onOpenChange={v => { if (!v) setConfirmDelete(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Remove client record?</AlertDialogTitle>
+            <AlertDialogTitle>Delete client {confirmDelete?.name}?</AlertDialogTitle>
             <AlertDialogDescription>
-              This removes {confirmDelete?.name} from active client lists. You can undo this immediately from the notification.
+              This deletes {confirmDelete?.name} ({confirmDelete?.lskRef}) from active client lists and hides their intake details. You can undo this immediately from the notification.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleConfirmDelete}
-              className="border border-error bg-error text-paper hover:bg-error/90"
+              className={buttonVariants({ variant: 'destructiveSolid' })}
             >
-              Remove client
+              Delete client
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

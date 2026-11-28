@@ -3,7 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowRight,
+  CheckCircle2,
   Eye,
+  MoreHorizontal,
   Plus,
   RefreshCw,
   Search,
@@ -21,7 +23,6 @@ import {
   type LeadStatus,
 } from '@/types';
 import { PageHeader } from '@/components/PageHeader';
-import { BackButton } from '@/components/BackButton';
 import { PaginationBar } from '@/components/PaginationBar';
 import { LeadStatusBadge } from '@/components/StatusBadge';
 import { UnsavedChangesDialog } from '@/components/UnsavedChangesDialog';
@@ -34,8 +35,22 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
@@ -211,7 +226,6 @@ const LeadsModule: React.FC = () => {
       <PageHeader
         title="Leads"
         subtitle="Prospective client enquiries from the public intake form and chambers referrals."
-        backLink={<BackButton fallback="/app/today" />}
         action={
           <Button onClick={() => setShowAdd(true)}>
             <Plus className="h-4 w-4" />
@@ -235,21 +249,24 @@ const LeadsModule: React.FC = () => {
             className="pl-9"
           />
         </div>
-        <select
+        <Select
           value={statusFilter}
-          onChange={e => {
-            setStatusFilter(e.target.value as LeadStatus | 'ALL');
+          onValueChange={val => {
+            setStatusFilter(val as LeadStatus | 'ALL');
             setPage(1);
           }}
-          aria-label="Filter by status"
-          className="h-10 rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
         >
-          {STATUS_OPTIONS.map(s => (
-            <option key={s} value={s}>
-              {s === 'ALL' ? 'All statuses' : s.charAt(0) + s.slice(1).toLowerCase()}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger aria-label="Filter by status" className="w-full sm:w-[155px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {STATUS_OPTIONS.map(s => (
+              <SelectItem key={s} value={s}>
+                {s === 'ALL' ? 'All statuses' : s.charAt(0) + s.slice(1).toLowerCase()}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       {/* Ledger */}
@@ -319,8 +336,17 @@ const LeadsModule: React.FC = () => {
                 {paged.map(lead => (
                   <TableRow
                     key={lead.id}
-                    className="cursor-pointer"
+                    tabIndex={0}
+                    role="button"
+                    aria-label={`View lead ${lead.fullName}`}
                     onClick={() => setViewing(lead)}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setViewing(lead);
+                      }
+                    }}
+                    className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                   >
                     <TableCell>
                       <div className="font-medium text-ink-900">{lead.fullName}</div>
@@ -335,27 +361,54 @@ const LeadsModule: React.FC = () => {
                     <TableCell className="text-ink-muted tabular-nums">
                       {formatKenyanDate(lead.date)}
                     </TableCell>
-                    <TableCell className="text-right" onClick={e => e.stopPropagation()}>
-                      <div className="inline-flex items-center gap-1.5">
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => setViewing(lead)}
-                        >
-                          <Eye className="h-3.5 w-3.5" />
-                          View
-                        </Button>
-                        {lead.status !== 'CONVERTED' && (
+                    <TableCell
+                      className="text-right"
+                      onClick={e => e.stopPropagation()}
+                      onKeyDown={e => e.stopPropagation()}
+                    >
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
                           <Button
-                            size="sm"
-                            disabled={convertLead.isPending}
-                            onClick={() => handleConvert(lead)}
+                            type="button"
+                            variant="ghost"
+                            size="iconSm"
+                            aria-label={`Actions for ${lead.fullName}`}
+                            className="text-ink-muted hover:text-ink-900"
                           >
-                            Convert
-                            <ArrowRight className="h-3.5 w-3.5" />
+                            <MoreHorizontal className="h-4 w-4" />
                           </Button>
-                        )}
-                      </div>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => setViewing(lead)}>
+                            <Eye className="h-3.5 w-3.5 text-ink-700" />
+                            View details
+                          </DropdownMenuItem>
+                          {lead.status !== 'CONTACTED' && lead.status !== 'CONVERTED' && (
+                            <DropdownMenuItem onClick={() => void handleStatusChange(lead, 'CONTACTED')}>
+                              <CheckCircle2 className="h-3.5 w-3.5 text-ink-700" />
+                              Mark contacted
+                            </DropdownMenuItem>
+                          )}
+                          {lead.status !== 'QUALIFIED' && lead.status !== 'CONVERTED' && (
+                            <DropdownMenuItem onClick={() => void handleStatusChange(lead, 'QUALIFIED')}>
+                              <CheckCircle2 className="h-3.5 w-3.5 text-ink-700" />
+                              Mark qualified
+                            </DropdownMenuItem>
+                          )}
+                          {lead.status !== 'CONVERTED' && (
+                            <>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                disabled={convertLead.isPending}
+                                onClick={() => void handleConvert(lead)}
+                              >
+                                <ArrowRight className="h-3.5 w-3.5 text-ink-700" />
+                                Convert to client
+                              </DropdownMenuItem>
+                            </>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -381,12 +434,22 @@ const LeadsModule: React.FC = () => {
                   <span>{formatKenyanDate(lead.date)}</span>
                 </div>
                 <div className="flex items-center gap-2 pt-1">
-                  <Button variant="secondary" size="sm" onClick={() => setViewing(lead)}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setViewing(lead)}
+                    className="min-h-[44px]"
+                  >
                     <Eye className="h-3.5 w-3.5" />
                     View
                   </Button>
                   {lead.status !== 'CONVERTED' && (
-                    <Button size="sm" onClick={() => handleConvert(lead)}>
+                    <Button
+                      size="sm"
+                      disabled={convertLead.isPending}
+                      onClick={() => void handleConvert(lead)}
+                      className="min-h-[44px]"
+                    >
                       Convert
                       <ArrowRight className="h-3.5 w-3.5" />
                     </Button>
@@ -478,49 +541,58 @@ const LeadsModule: React.FC = () => {
 
               <div className="space-y-1.5">
                 <Label htmlFor="lead-county">County</Label>
-                <select
-                  id="lead-county"
+                <Select
                   value={form.county}
-                  onChange={e => setForm(f => ({ ...f, county: e.target.value }))}
-                  className="flex h-10 w-full rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                  onValueChange={val => setForm(f => ({ ...f, county: val }))}
                 >
-                  {KENYAN_COUNTIES.map(c => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id="lead-county">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {KENYAN_COUNTIES.map(c => (
+                      <SelectItem key={c} value={c}>
+                        {c}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1.5">
                 <Label htmlFor="lead-area">Practice area</Label>
-                <select
-                  id="lead-area"
+                <Select
                   value={form.practiceArea}
-                  onChange={e => setForm(f => ({ ...f, practiceArea: e.target.value as CaseType }))}
-                  className="flex h-10 w-full rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                  onValueChange={val => setForm(f => ({ ...f, practiceArea: val as CaseType }))}
                 >
-                  {CASE_TYPES.map(t => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id="lead-area">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {CASE_TYPES.map(t => (
+                      <SelectItem key={t} value={t}>
+                        {t}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1.5">
                 <Label htmlFor="lead-source">Enquiry source</Label>
-                <select
-                  id="lead-source"
+                <Select
                   value={form.source}
-                  onChange={e => setForm(f => ({ ...f, source: e.target.value as LeadSource }))}
-                  className="flex h-10 w-full rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                  onValueChange={val => setForm(f => ({ ...f, source: val as LeadSource }))}
                 >
-                  <option value="WALK_IN">Walk-in</option>
-                  <option value="REFERRAL">Referral</option>
-                  <option value="WHATSAPP">WhatsApp</option>
-                  <option value="BOOKING_FORM">Booking form</option>
-                </select>
+                  <SelectTrigger id="lead-source">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="WALK_IN">Walk-in</SelectItem>
+                    <SelectItem value="REFERRAL">Referral</SelectItem>
+                    <SelectItem value="BOOKING_FORM">Booking form</SelectItem>
+                    <SelectItem value="OTHER">Other</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1.5">
@@ -599,18 +671,21 @@ const LeadsModule: React.FC = () => {
 
                 <div className="space-y-1.5">
                   <Label htmlFor="lead-status-edit">Enquiry status</Label>
-                  <select
-                    id="lead-status-edit"
+                  <Select
                     value={viewing.status}
-                    onChange={e => void handleStatusChange(viewing, e.target.value as LeadStatus)}
-                    className="flex h-10 w-full rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                    onValueChange={val => void handleStatusChange(viewing, val as LeadStatus)}
                   >
-                    {STATUS_OPTIONS.filter(s => s !== 'ALL').map(s => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger id="lead-status-edit">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {STATUS_OPTIONS.filter(s => s !== 'ALL').map(s => (
+                        <SelectItem key={s} value={s}>
+                          {s}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
 

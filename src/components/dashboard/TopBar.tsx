@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronDown, Globe, LogOut, Search, Shield, User as UserIcon } from 'lucide-react';
+import { ChevronDown, LogOut, Search, Shield, User as UserIcon } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useFirmName } from '@/api/hooks';
 import { Seal } from '@/components/Seal';
@@ -60,7 +60,7 @@ const TopBar: React.FC<TopBarProps> = ({ onSearchOpen }) => {
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            className="flex h-9 shrink-0 items-center gap-2 rounded-md border border-hairline bg-paper px-2.5 text-left transition-colors duration-150 hover:bg-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex h-9 shrink-0 items-center gap-2 rounded-md border border-hairline bg-paper px-2.5 text-left transition-colors duration-150 hover:bg-row-hover active:bg-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-medium text-primary-foreground">
               {user?.name?.charAt(0) || 'A'}
@@ -83,10 +83,6 @@ const TopBar: React.FC<TopBarProps> = ({ onSearchOpen }) => {
           <DropdownMenuItem onClick={() => navigate('/app/today')} className="cursor-pointer">
             <UserIcon className="mr-2 h-4 w-4 text-ink-700" />
             <span>Today&apos;s diary</span>
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => navigate('/chambers')} className="cursor-pointer">
-            <Globe className="mr-2 h-4 w-4 text-ink-700" />
-            <span>View firm website</span>
           </DropdownMenuItem>
           <DropdownMenuSeparator className="bg-hairline" />
           <DropdownMenuItem onClick={handleSignOut} className="cursor-pointer text-error focus:text-error">

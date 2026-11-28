@@ -1,13 +1,24 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertCircle, Briefcase, Clock, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
+import {
+  AlertCircle,
+  Briefcase,
+  ChevronRight,
+  Clock,
+  Edit2,
+  Eye,
+  MoreHorizontal,
+  Plus,
+  RefreshCw,
+  Search,
+  Trash2,
+} from 'lucide-react';
 import { toast } from '@/components/ui/sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCases, useClients, usePracticeMutations, useTeamMembers } from '@/api/hooks';
 import { formatKenyanDate, formatRelativeDays, getDaysUntil } from '@/lib/dates';
 import { CASE_STAGES, KENYAN_COURTS, type Case, type CaseStage } from '@/types';
 import { PageHeader } from '@/components/PageHeader';
-import { BackButton } from '@/components/BackButton';
 import { PaginationBar } from '@/components/PaginationBar';
 import { CaseStageBadge } from '@/components/StatusBadge';
 import { UnsavedChangesDialog } from '@/components/UnsavedChangesDialog';
@@ -22,7 +33,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
   Dialog,
@@ -31,11 +42,26 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
 const PAGE_SIZE = 8;
 
@@ -69,7 +95,7 @@ export const CaseFormDialog: React.FC<CaseFormDialogProps> = ({ open, existing, 
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
-  const clientRef = useRef<HTMLSelectElement>(null);
+  const clientRef = useRef<HTMLButtonElement>(null);
   const titleRef = useRef<HTMLInputElement>(null);
   const caseNoRef = useRef<HTMLInputElement>(null);
   const hearingRef = useRef<HTMLInputElement>(null);
@@ -177,21 +203,33 @@ export const CaseFormDialog: React.FC<CaseFormDialogProps> = ({ open, existing, 
             <div className="space-y-4 px-6 pb-6">
               <div className="space-y-1.5">
                 <Label htmlFor="case-client">Client</Label>
-                <select
-                  ref={clientRef}
-                  id="case-client"
-                  value={form.clientId}
-                  onChange={e => setForm(f => ({ ...f, clientId: e.target.value }))}
-                  onBlur={() => handleBlur('clientId')}
-                  className="flex h-10 w-full rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                <Select
+                  value={form.clientId || undefined}
+                  onValueChange={val => {
+                    setForm(f => ({ ...f, clientId: val }));
+                    setErrors(prev => {
+                      const next = { ...prev };
+                      delete next.clientId;
+                      return next;
+                    });
+                  }}
                 >
-                  <option value="">Select client…</option>
-                  {(clientsQ.data ?? []).map(c => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger
+                    ref={clientRef}
+                    id="case-client"
+                    aria-invalid={!!errors.clientId}
+                    onBlur={() => handleBlur('clientId')}
+                  >
+                    <SelectValue placeholder="Select client…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(clientsQ.data ?? []).map(c => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 {touched.clientId && errors.clientId && (
                   <p className="flex items-center gap-1.5 text-xs text-error">
                     <AlertCircle className="h-3.5 w-3.5 shrink-0" />
@@ -243,50 +281,59 @@ export const CaseFormDialog: React.FC<CaseFormDialogProps> = ({ open, existing, 
 
               <div className="space-y-1.5">
                 <Label htmlFor="case-court">Court</Label>
-                <select
-                  id="case-court"
+                <Select
                   value={form.court}
-                  onChange={e => setForm(f => ({ ...f, court: e.target.value }))}
-                  className="flex h-10 w-full rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                  onValueChange={val => setForm(f => ({ ...f, court: val }))}
                 >
-                  {KENYAN_COURTS.map(c => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id="case-court">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {KENYAN_COURTS.map(c => (
+                      <SelectItem key={c} value={c}>
+                        {c}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1.5">
                 <Label htmlFor="case-stage">Stage</Label>
-                <select
-                  id="case-stage"
+                <Select
                   value={form.stage}
-                  onChange={e => setForm(f => ({ ...f, stage: e.target.value as CaseStage }))}
-                  className="flex h-10 w-full rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                  onValueChange={val => setForm(f => ({ ...f, stage: val as CaseStage }))}
                 >
-                  {CASE_STAGES.map(s => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id="case-stage">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {CASE_STAGES.map(s => (
+                      <SelectItem key={s} value={s}>
+                        {s}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1.5">
                 <Label htmlFor="case-advocate">Assigned advocate</Label>
-                <select
-                  id="case-advocate"
+                <Select
                   value={form.advocate}
-                  onChange={e => setForm(f => ({ ...f, advocate: e.target.value }))}
-                  className="flex h-10 w-full rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                  onValueChange={val => setForm(f => ({ ...f, advocate: val }))}
                 >
-                  {advocates.map(u => (
-                    <option key={u.id} value={u.name}>
-                      {u.name}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id="case-advocate">
+                    <SelectValue placeholder="Select advocate…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {advocates.map(u => (
+                      <SelectItem key={u.id} value={u.name}>
+                        {u.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1.5">
@@ -356,6 +403,7 @@ const CasesModule: React.FC = () => {
   const [courtFilter, setCourtFilter] = useState('All');
   const [page, setPage] = useState(1);
   const [showAdd, setShowAdd] = useState(false);
+  const [editing, setEditing] = useState<Case | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Case | null>(null);
 
   const cases = useMemo(() => casesQ.data ?? [], [casesQ.data]);
@@ -409,7 +457,6 @@ const CasesModule: React.FC = () => {
       <PageHeader
         title="Cases"
         subtitle="Court filings, stage progression, and upcoming hearing dates."
-        backLink={<BackButton fallback="/app/today" />}
         action={
           canEdit && (
             <Button onClick={() => setShowAdd(true)}>
@@ -434,38 +481,44 @@ const CasesModule: React.FC = () => {
             className="pl-9"
           />
         </div>
-        <select
+        <Select
           value={stageFilter}
-          onChange={e => {
-            setStageFilter(e.target.value as 'All' | CaseStage);
+          onValueChange={val => {
+            setStageFilter(val as 'All' | CaseStage);
             setPage(1);
           }}
-          aria-label="Filter by stage"
-          className="h-10 rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
         >
-          <option value="All">All stages</option>
-          {CASE_STAGES.map(s => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
-        <select
+          <SelectTrigger aria-label="Filter by stage" className="w-full sm:w-[155px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="All">All stages</SelectItem>
+            {CASE_STAGES.map(s => (
+              <SelectItem key={s} value={s}>
+                {s}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
           value={courtFilter}
-          onChange={e => {
-            setCourtFilter(e.target.value);
+          onValueChange={val => {
+            setCourtFilter(val);
             setPage(1);
           }}
-          aria-label="Filter by court"
-          className="h-10 max-w-[240px] rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
         >
-          <option value="All">All courts</option>
-          {KENYAN_COURTS.map(c => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger aria-label="Filter by court" className="w-full sm:w-[220px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="All">All courts</SelectItem>
+            {KENYAN_COURTS.map(c => (
+              <SelectItem key={c} value={c}>
+                {c}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       {casesQ.isLoading ? (
@@ -523,55 +576,139 @@ const CasesModule: React.FC = () => {
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-surface">
-                  <TableHead>Reference</TableHead>
-                  <TableHead>Matter</TableHead>
-                  <TableHead>Court</TableHead>
-                  <TableHead>Stage</TableHead>
-                  <TableHead>Next date</TableHead>
-                  <TableHead>Advocate</TableHead>
-                  {canEdit && <TableHead className="text-right">Actions</TableHead>}
+                  <TableHead className="w-[168px] min-w-[168px] whitespace-nowrap px-3 pl-4">Reference</TableHead>
+                  <TableHead className="px-3">Matter</TableHead>
+                  <TableHead className="px-3">Court</TableHead>
+                  <TableHead className="whitespace-nowrap px-3">Stage</TableHead>
+                  <TableHead className="whitespace-nowrap px-3">Next date</TableHead>
+                  <TableHead className="whitespace-nowrap px-3">Advocate</TableHead>
+                  {canEdit && <TableHead className="w-16 px-3 pr-4 text-right">Actions</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {paged.map(cs => {
-                  const days = getDaysUntil(cs.nextHearing);
-                  const urgent = days >= 0 && days <= 3;
+                  const hasDate = !!cs.nextHearing;
+                  const days = hasDate ? getDaysUntil(cs.nextHearing) : 0;
+                  const urgent = hasDate && days >= 0 && days <= 3;
+                  const past = hasDate && days < 0;
                   return (
                     <TableRow
                       key={cs.id}
-                      className="cursor-pointer"
+                      tabIndex={0}
+                      role="link"
+                      aria-label={`Open case ${cs.caseNo}: ${cs.title}`}
                       onClick={() => navigate(`/app/cases/${cs.id}`)}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          navigate(`/app/cases/${cs.id}`);
+                        }
+                      }}
+                      className="h-[52px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                     >
-                      <TableCell className="font-mono text-xs text-ink-900">{cs.caseNo}</TableCell>
-                      <TableCell>
-                        <div className="font-medium text-ink-900">{cs.title}</div>
-                        <div className="text-xs text-ink-muted">{clientName(cs.clientId)}</div>
+                      <TableCell className="w-[168px] min-w-[168px] whitespace-nowrap px-3 py-2 pl-4 font-mono text-xs text-ink-900">
+                        {cs.caseNo}
                       </TableCell>
-                      <TableCell className="text-ink-700">{cs.court}</TableCell>
-                      <TableCell>
-                        <CaseStageBadge stage={cs.stage} />
-                      </TableCell>
-                      <TableCell>
-                        <div className="text-sm text-ink-900">{formatKenyanDate(cs.nextHearing)}</div>
-                        <div className="mt-0.5">
-                          <Badge variant={urgent ? 'error' : days < 0 ? 'warning' : 'neutral'}>
-                            <Clock className="h-3 w-3" aria-hidden="true" />
-                            {formatRelativeDays(days)}
-                          </Badge>
+                      <TableCell className="px-3 py-1.5">
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Link
+                              to={`/app/cases/${cs.id}`}
+                              tabIndex={-1}
+                              onClick={e => e.stopPropagation()}
+                              className="block max-w-[190px] truncate font-medium leading-5 text-ink-900 hover:underline xl:max-w-[225px]"
+                            >
+                              {cs.title}
+                            </Link>
+                          </TooltipTrigger>
+                          <TooltipContent
+                            side="top"
+                            align="start"
+                            className="max-w-xs border-hairline bg-surface text-ink-900"
+                          >
+                            <p className="text-xs font-medium">{cs.title}</p>
+                          </TooltipContent>
+                        </Tooltip>
+                        <div className="max-w-[190px] truncate text-xs leading-4 text-ink-muted xl:max-w-[225px]">
+                          {clientName(cs.clientId)}
                         </div>
                       </TableCell>
-                      <TableCell className="text-ink-700">{cs.advocate}</TableCell>
+                      <TableCell className="px-3 py-2 text-ink-700">
+                        <div className="max-w-[140px] truncate xl:max-w-[160px]" title={cs.court}>
+                          {cs.court}
+                        </div>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap px-3 py-2">
+                        <CaseStageBadge stage={cs.stage} />
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap px-3 py-1.5">
+                        {!hasDate ? (
+                          <span className="text-xs text-ink-muted">No date set</span>
+                        ) : past ? (
+                          <>
+                            <div className="text-xs leading-4 text-ink-muted">
+                              Last date · {formatKenyanDate(cs.nextHearing)}
+                            </div>
+                            <div className="mt-0.5">
+                              <span className="inline-flex items-center rounded-full bg-ink-900/10 px-2 py-0.5 text-[11px] font-medium leading-none text-ink-700">
+                                {Math.abs(days)} {Math.abs(days) === 1 ? 'day' : 'days'} ago
+                              </span>
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <div className="text-xs leading-4 text-ink-900">
+                              {formatKenyanDate(cs.nextHearing)}
+                            </div>
+                            <div className="mt-0.5">
+                              <Badge variant={urgent ? 'error' : 'neutral'}>
+                                <Clock className="h-3 w-3" aria-hidden="true" />
+                                {formatRelativeDays(days)}
+                              </Badge>
+                            </div>
+                          </>
+                        )}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap px-3 py-2 text-ink-700">
+                        {cs.advocate}
+                      </TableCell>
                       {canEdit && (
-                        <TableCell className="text-right" onClick={e => e.stopPropagation()}>
-                          <Button
-                            variant="ghost"
-                            size="iconSm"
-                            aria-label={`Remove ${cs.caseNo}`}
-                            className="text-error hover:bg-error/10 hover:text-error"
-                            onClick={() => setConfirmDelete(cs)}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
+                        <TableCell
+                          className="px-3 py-1.5 pr-4 text-right"
+                          onClick={e => e.stopPropagation()}
+                          onKeyDown={e => e.stopPropagation()}
+                        >
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="iconSm"
+                                aria-label={`Actions for ${cs.caseNo}`}
+                                className="text-ink-muted hover:text-ink-900"
+                              >
+                                <MoreHorizontal className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem onClick={() => navigate(`/app/cases/${cs.id}`)}>
+                                <Eye className="h-3.5 w-3.5 text-ink-700" />
+                                Open
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => setEditing(cs)}>
+                                <Edit2 className="h-3.5 w-3.5 text-ink-700" />
+                                Edit
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                onClick={() => setConfirmDelete(cs)}
+                                className="text-error focus:bg-error/10 focus:text-error"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                Delete
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </TableCell>
                       )}
                     </TableRow>
@@ -583,38 +720,65 @@ const CasesModule: React.FC = () => {
 
           <div className="divide-y divide-hairline sm:hidden">
             {paged.map(cs => {
-              const days = getDaysUntil(cs.nextHearing);
+              const hasDate = !!cs.nextHearing;
+              const days = hasDate ? getDaysUntil(cs.nextHearing) : 0;
+              const dateSummary = !hasDate
+                ? 'No date set'
+                : days < 0
+                  ? `Last date · ${Math.abs(days)} ${Math.abs(days) === 1 ? 'day' : 'days'} ago`
+                  : formatRelativeDays(days);
               return (
-                <div key={cs.id} className="space-y-2 p-4">
+                <div key={cs.id} className="flex items-start gap-2 p-4">
                   <Link
                     to={`/app/cases/${cs.id}`}
-                    className="block space-y-2 rounded-sm transition-colors duration-150 hover:bg-row-hover"
+                    className="min-w-0 flex-1 space-y-1.5 rounded-sm p-1 -m-1 transition-colors duration-150 hover:bg-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="font-mono text-xs text-ink-muted">{cs.caseNo}</div>
-                        <div className="font-medium text-ink-900">{cs.title}</div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-xs text-ink-muted">{cs.caseNo}</span>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <CaseStageBadge stage={cs.stage} />
+                        <ChevronRight className="h-4 w-4 text-ink-muted" aria-hidden="true" />
                       </div>
-                      <CaseStageBadge stage={cs.stage} />
                     </div>
+                    <div className="truncate font-medium text-ink-900">{cs.title}</div>
                     <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
                       <span>{cs.court}</span>
                       <span>·</span>
-                      <span>{formatRelativeDays(days)}</span>
+                      <span>{dateSummary}</span>
                     </div>
                   </Link>
                   {canEdit && (
-                    <div className="flex justify-end pt-1">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="text-error hover:bg-error/10 hover:text-error"
-                        onClick={() => setConfirmDelete(cs)}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        Remove
-                      </Button>
-                    </div>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="iconSm"
+                          aria-label={`Actions for ${cs.caseNo}`}
+                          className="shrink-0 text-ink-muted hover:text-ink-900"
+                        >
+                          <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => navigate(`/app/cases/${cs.id}`)}>
+                          <Eye className="h-3.5 w-3.5 text-ink-700" />
+                          Open
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setEditing(cs)}>
+                          <Edit2 className="h-3.5 w-3.5 text-ink-700" />
+                          Edit
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          onClick={() => setConfirmDelete(cs)}
+                          className="text-error focus:bg-error/10 focus:text-error"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Delete
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   )}
                 </div>
               );
@@ -642,21 +806,30 @@ const CasesModule: React.FC = () => {
         />
       )}
 
+      {editing && (
+        <CaseFormDialog
+          open={!!editing}
+          existing={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => setEditing(null)}
+        />
+      )}
+
       <AlertDialog open={!!confirmDelete} onOpenChange={v => { if (!v) setConfirmDelete(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Remove case file?</AlertDialogTitle>
+            <AlertDialogTitle>Delete case {confirmDelete?.caseNo}?</AlertDialogTitle>
             <AlertDialogDescription>
-              This removes {confirmDelete?.caseNo} from active case lists. You can undo this immediately from the notification.
+              This deletes &ldquo;{confirmDelete?.title}&rdquo; from active case lists and removes it from upcoming docket views. You can undo this immediately from the notification.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleConfirmDelete}
-              className="border border-error bg-error text-paper hover:bg-error/90"
+              className={buttonVariants({ variant: 'destructiveSolid' })}
             >
-              Remove case
+              Delete case
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -12,7 +12,6 @@ import { toast } from '@/components/ui/sonner';
 import { useInvitations, usePracticeMutations, useTeamMembers } from '@/api/hooks';
 import { formatEATDateTime, formatKenyanDate } from '@/lib/dates';
 import type { TeamMember, UserRole } from '@/types';
-import { BackButton } from '@/components/BackButton';
 import { PageHeader } from '@/components/PageHeader';
 import { RoleBadge } from '@/components/StatusBadge';
 import {
@@ -26,7 +25,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Dialog,
@@ -37,6 +36,13 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
@@ -132,12 +138,10 @@ const TeamPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="max-w-[960px] space-y-6">
       <PageHeader
         title="Team"
         subtitle="Manage advocates, staff roles, and pending firm invitations."
-        showSeal={false}
-        backLink={<BackButton fallback="/app/today" />}
         action={
           <Button onClick={() => setInviteOpen(true)}>
             <Plus className="h-4 w-4" />
@@ -192,22 +196,28 @@ const TeamPage: React.FC = () => {
                       <TableCell>
                         <div className="flex flex-wrap items-center gap-2">
                           <RoleBadge role={m.role} />
-                          <select
-                            aria-label={`Change role for ${m.name}`}
+                          <Select
                             value={m.role}
                             disabled={lastAdmin || m.status === 'Inactive'}
-                            onChange={e => {
-                              const nextRole = e.target.value as UserRole;
+                            onValueChange={val => {
+                              const nextRole = val as UserRole;
                               if (nextRole !== m.role) {
                                 setPendingRoleChange({ member: m, nextRole });
                               }
                             }}
-                            className="h-8 rounded-md border border-hairline-strong bg-surface px-2 text-xs text-ink-900 disabled:opacity-50"
                           >
-                            <option value="admin">Admin</option>
-                            <option value="attorney">Advocate</option>
-                            <option value="staff">Staff</option>
-                          </select>
+                            <SelectTrigger
+                              aria-label={`Change role for ${m.name}`}
+                              className="w-[124px] text-xs"
+                            >
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="admin">Admin</SelectItem>
+                              <SelectItem value="attorney">Advocate</SelectItem>
+                              <SelectItem value="staff">Staff</SelectItem>
+                            </SelectContent>
+                          </Select>
                         </div>
                       </TableCell>
                       <TableCell>
@@ -271,22 +281,28 @@ const TeamPage: React.FC = () => {
                     <span>Joined {formatKenyanDate(m.joinedAt)}</span>
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                    <select
-                      aria-label={`Mobile role for ${m.name}`}
+                    <Select
                       value={m.role}
                       disabled={lastAdmin || m.status === 'Inactive'}
-                      onChange={e => {
-                        const nextRole = e.target.value as UserRole;
+                      onValueChange={val => {
+                        const nextRole = val as UserRole;
                         if (nextRole !== m.role) {
                           setPendingRoleChange({ member: m, nextRole });
                         }
                       }}
-                      className="h-9 rounded-md border border-hairline-strong bg-surface px-2.5 text-xs text-ink-900 disabled:opacity-50"
                     >
-                      <option value="admin">Admin</option>
-                      <option value="attorney">Advocate</option>
-                      <option value="staff">Staff</option>
-                    </select>
+                      <SelectTrigger
+                        aria-label={`Mobile role for ${m.name}`}
+                        className="w-[132px] text-xs"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="admin">Admin</SelectItem>
+                        <SelectItem value="attorney">Advocate</SelectItem>
+                        <SelectItem value="staff">Staff</SelectItem>
+                      </SelectContent>
+                    </Select>
                     {m.status === 'Active' ? (
                       <Button
                         variant="destructive"
@@ -320,13 +336,29 @@ const TeamPage: React.FC = () => {
 
       {/* Pending Invitations */}
       <Card>
-        <CardHeader>
+        <CardHeader className="px-6 pt-6 pb-4">
           <CardTitle className="text-base font-medium">
             Pending invitations ({invitations.length})
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {invitations.length === 0 ? (
+          {invitationsQ.isLoading ? (
+            <div className="space-y-3">
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-12 w-full" />
+            </div>
+          ) : invitationsQ.isError ? (
+            <div className="flex items-center justify-between gap-4 py-2">
+              <span className="flex items-center gap-2 text-sm text-error">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                Could not load pending invitations.
+              </span>
+              <Button variant="secondary" size="sm" onClick={() => invitationsQ.refetch()}>
+                <RefreshCw className="h-3.5 w-3.5" />
+                Retry
+              </Button>
+            </div>
+          ) : invitations.length === 0 ? (
             <p className="text-sm text-ink-muted">No pending invitations.</p>
           ) : (
             <div className="divide-y divide-hairline">
@@ -348,6 +380,7 @@ const TeamPage: React.FC = () => {
                     <Button
                       variant="secondary"
                       size="sm"
+                      disabled={resendInvitation.isPending}
                       onClick={async () => {
                         await resendInvitation.mutateAsync(inv.id);
                         toast.success(`Invitation resent to ${inv.email}.`);
@@ -359,6 +392,7 @@ const TeamPage: React.FC = () => {
                     <Button
                       variant="destructive"
                       size="sm"
+                      disabled={revokeInvitation.isPending}
                       onClick={async () => {
                         await revokeInvitation.mutateAsync(inv.id);
                         toast.success(`Invitation for ${inv.email} revoked.`);
@@ -407,7 +441,7 @@ const TeamPage: React.FC = () => {
                 {(['admin', 'attorney', 'staff'] as const).map(r => (
                   <label
                     key={r}
-                    className="flex cursor-pointer items-start gap-3 rounded-md border border-hairline bg-paper p-3 transition-colors hover:bg-row-hover"
+                    className="flex cursor-pointer items-start gap-3 rounded-md border border-hairline bg-paper p-3 transition-colors duration-150 hover:bg-row-hover focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2"
                   >
                     <input
                       type="radio"
@@ -471,7 +505,7 @@ const TeamPage: React.FC = () => {
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={confirmDeactivate}
-              className="border border-error bg-error text-paper hover:bg-error/90"
+              className={buttonVariants({ variant: 'destructiveSolid' })}
             >
               Deactivate member
             </AlertDialogAction>

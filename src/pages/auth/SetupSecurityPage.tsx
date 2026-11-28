@@ -189,7 +189,7 @@ const SetupSecurityPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setShowManualKey(s => !s)}
-                          className="font-medium text-ink-900 underline underline-offset-2"
+                          className="rounded-sm font-medium text-ink-900 underline underline-offset-2 transition-colors duration-150 hover:text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                         >
                           {showManualKey ? 'Hide manual key' : 'Enter key manually'}
                         </button>
@@ -199,7 +199,7 @@ const SetupSecurityPage: React.FC = () => {
                             setQrUnavailable(v => !v);
                             setShowManualKey(true);
                           }}
-                          className="text-ink-muted hover:text-ink-900"
+                          className="rounded-sm text-ink-muted transition-colors duration-150 hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                         >
                           {qrUnavailable ? 'Show QR code' : "QR won't scan?"}
                         </button>
@@ -281,7 +281,7 @@ const SetupSecurityPage: React.FC = () => {
                   </Button>
                 </div>
 
-                <label className="flex cursor-pointer items-start gap-2.5 rounded-md border border-hairline bg-paper p-3 text-xs text-ink-700">
+                <label className="flex cursor-pointer items-start gap-2.5 rounded-md border border-hairline bg-paper p-3 text-xs text-ink-700 transition-colors duration-150 hover:bg-row-hover focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
                   <Checkbox
                     checked={savedChecked}
                     onCheckedChange={v => setSavedChecked(v === true)}

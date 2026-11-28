@@ -1,9 +1,11 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   Download,
+  ExternalLink,
   FileText,
+  MoreHorizontal,
   Plus,
   RefreshCw,
   Search,
@@ -16,7 +18,6 @@ import { useCases, useClients, useDocuments, usePracticeMutations } from '@/api/
 import { formatKenyanDate } from '@/lib/dates';
 import { DOC_TYPES, type DocType, type Document } from '@/types';
 import { PageHeader } from '@/components/PageHeader';
-import { BackButton } from '@/components/BackButton';
 import { DOCUMENTS_ADVOCATES_ACT_NOTICE } from '@/content/claims';
 import { PaginationBar } from '@/components/PaginationBar';
 import { UnsavedChangesDialog } from '@/components/UnsavedChangesDialog';
@@ -31,7 +32,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
   Dialog,
@@ -40,8 +41,22 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
@@ -50,6 +65,7 @@ const PAGE_SIZE = 8;
 
 const DocumentsModule: React.FC = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const canEdit = user?.role === 'admin' || user?.role === 'attorney';
   const documentsQ = useDocuments();
   const clientsQ = useClients();
@@ -78,7 +94,7 @@ const DocumentsModule: React.FC = () => {
   const [touched, setTouched] = useState<Record<string, boolean>>({});
 
   const nameRef = useRef<HTMLInputElement>(null);
-  const clientRef = useRef<HTMLSelectElement>(null);
+  const clientRef = useRef<HTMLButtonElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const documents = useMemo(() => documentsQ.data ?? [], [documentsQ.data]);
@@ -245,7 +261,6 @@ const DocumentsModule: React.FC = () => {
       <PageHeader
         title="Documents"
         subtitle="Pleadings, agreements, evidence, and correspondence indexed by client and matter."
-        backLink={<BackButton fallback="/app/today" />}
         action={
           canEdit && (
             <Button onClick={() => setShowAdd(true)}>
@@ -271,38 +286,44 @@ const DocumentsModule: React.FC = () => {
             className="pl-9"
           />
         </div>
-        <select
+        <Select
           value={clientFilter}
-          onChange={e => {
-            setClientFilter(e.target.value);
+          onValueChange={val => {
+            setClientFilter(val);
             setPage(1);
           }}
-          aria-label="Filter by client"
-          className="h-10 rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
         >
-          <option value="All">All clients</option>
-          {clients.map(c => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-        <select
+          <SelectTrigger aria-label="Filter by client" className="w-full sm:w-[195px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="All">All clients</SelectItem>
+            {clients.map(c => (
+              <SelectItem key={c.id} value={c.id}>
+                {c.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
           value={typeFilter}
-          onChange={e => {
-            setTypeFilter(e.target.value as 'All' | DocType);
+          onValueChange={val => {
+            setTypeFilter(val as 'All' | DocType);
             setPage(1);
           }}
-          aria-label="Filter by document type"
-          className="h-10 rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
         >
-          <option value="All">All document types</option>
-          {DOC_TYPES.map(t => (
-            <option key={t} value={t}>
-              {t}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger aria-label="Filter by document type" className="w-full sm:w-[195px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="All">All document types</SelectItem>
+            {DOC_TYPES.map(t => (
+              <SelectItem key={t} value={t}>
+                {t}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       {/* Ledger */}
@@ -397,7 +418,7 @@ const DocumentsModule: React.FC = () => {
                         {client ? (
                           <Link
                             to={`/app/clients/${client.id}`}
-                            className="text-ink-900 hover:underline"
+                            className="rounded-sm text-ink-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                           >
                             {client.name}
                           </Link>
@@ -409,7 +430,7 @@ const DocumentsModule: React.FC = () => {
                         {relCase ? (
                           <Link
                             to={`/app/cases/${relCase.id}`}
-                            className="font-mono text-xs text-ink-700 hover:text-ink-900 hover:underline"
+                            className="rounded-sm font-mono text-xs text-ink-700 hover:text-ink-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                           >
                             {relCase.caseNo}
                           </Link>
@@ -422,27 +443,49 @@ const DocumentsModule: React.FC = () => {
                         <div>{d.uploadedBy}</div>
                       </TableCell>
                       <TableCell className="text-right">
-                        <div className="inline-flex items-center gap-1">
-                          <Button
-                            variant="ghost"
-                            size="iconSm"
-                            aria-label={`Download ${d.name}`}
-                            onClick={() => handleDownload(d)}
-                          >
-                            <Download className="h-3.5 w-3.5" />
-                          </Button>
-                          {canEdit && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
                             <Button
+                              type="button"
                               variant="ghost"
                               size="iconSm"
-                              aria-label={`Remove ${d.name}`}
-                              className="text-error hover:bg-error/10 hover:text-error"
-                              onClick={() => setConfirmDelete(d)}
+                              aria-label={`Actions for ${d.name}`}
+                              className="text-ink-muted hover:text-ink-900"
                             >
-                              <Trash2 className="h-3.5 w-3.5" />
+                              <MoreHorizontal className="h-4 w-4" />
                             </Button>
-                          )}
-                        </div>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => handleDownload(d)}>
+                              <Download className="h-3.5 w-3.5 text-ink-700" />
+                              Download
+                            </DropdownMenuItem>
+                            {client && (
+                              <DropdownMenuItem onClick={() => navigate(`/app/clients/${client.id}`)}>
+                                <ExternalLink className="h-3.5 w-3.5 text-ink-700" />
+                                Open client file
+                              </DropdownMenuItem>
+                            )}
+                            {relCase && (
+                              <DropdownMenuItem onClick={() => navigate(`/app/cases/${relCase.id}`)}>
+                                <ExternalLink className="h-3.5 w-3.5 text-ink-700" />
+                                Open case file
+                              </DropdownMenuItem>
+                            )}
+                            {canEdit && (
+                              <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                  onClick={() => setConfirmDelete(d)}
+                                  className="text-error focus:bg-error/10 focus:text-error"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                  Delete
+                                </DropdownMenuItem>
+                              </>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </TableCell>
                     </TableRow>
                   );
@@ -457,45 +500,77 @@ const DocumentsModule: React.FC = () => {
               const client = clients.find(c => c.id === d.clientId);
               const relCase = cases.find(c => c.id === d.caseId);
               return (
-                <div key={d.id} className="space-y-2 p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="truncate font-medium text-ink-900">{d.name}</div>
-                      <div className="text-xs text-ink-muted">
-                        {d.fileExt.toUpperCase()} · v{d.version}
-                        {d.size !== '—' ? ` · ${d.size}` : ''}
+                <div key={d.id} className="flex items-start gap-2 p-4">
+                  <button
+                    type="button"
+                    onClick={() => handleDownload(d)}
+                    className="min-w-0 flex-1 space-y-2 rounded-sm p-1 -m-1 text-left transition-colors duration-150 hover:bg-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="truncate font-medium text-ink-900">{d.name}</div>
+                        <div className="text-xs text-ink-muted">
+                          {d.fileExt.toUpperCase()} · v{d.version}
+                          {d.size !== '—' ? ` · ${d.size}` : ''}
+                        </div>
                       </div>
+                      <Badge variant="info">{d.type}</Badge>
                     </div>
-                    <Badge variant="info">{d.type}</Badge>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-                    <span>{client?.name || '—'}</span>
-                    {relCase && (
-                      <>
-                        <span>·</span>
-                        <span className="font-mono">{relCase.caseNo}</span>
-                      </>
-                    )}
-                    <span>·</span>
-                    <span>{formatKenyanDate(d.uploaded)}</span>
-                  </div>
-                  <div className="flex items-center gap-2 pt-1">
-                    <Button variant="secondary" size="sm" onClick={() => handleDownload(d)}>
-                      <Download className="h-3.5 w-3.5" />
-                      Download
-                    </Button>
-                    {canEdit && (
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+                      <span>{client?.name || '—'}</span>
+                      {relCase && (
+                        <>
+                          <span>·</span>
+                          <span className="font-mono">{relCase.caseNo}</span>
+                        </>
+                      )}
+                      <span>·</span>
+                      <span>{formatKenyanDate(d.uploaded)}</span>
+                    </div>
+                  </button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
                       <Button
+                        type="button"
                         variant="ghost"
-                        size="sm"
-                        className="text-error hover:bg-error/10 hover:text-error"
-                        onClick={() => setConfirmDelete(d)}
+                        size="iconSm"
+                        aria-label={`Actions for ${d.name}`}
+                        className="shrink-0 text-ink-muted hover:text-ink-900"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        Remove
+                        <MoreHorizontal className="h-4 w-4" />
                       </Button>
-                    )}
-                  </div>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onClick={() => handleDownload(d)}>
+                        <Download className="h-3.5 w-3.5 text-ink-700" />
+                        Download
+                      </DropdownMenuItem>
+                      {client && (
+                        <DropdownMenuItem onClick={() => navigate(`/app/clients/${client.id}`)}>
+                          <ExternalLink className="h-3.5 w-3.5 text-ink-700" />
+                          Open client file
+                        </DropdownMenuItem>
+                      )}
+                      {relCase && (
+                        <DropdownMenuItem onClick={() => navigate(`/app/cases/${relCase.id}`)}>
+                          <ExternalLink className="h-3.5 w-3.5 text-ink-700" />
+                          Open case file
+                        </DropdownMenuItem>
+                      )}
+                      {canEdit && (
+                        <>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            onClick={() => setConfirmDelete(d)}
+                            className="text-error focus:bg-error/10 focus:text-error"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Delete
+                          </DropdownMenuItem>
+                        </>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
               );
             })}
@@ -545,7 +620,7 @@ const DocumentsModule: React.FC = () => {
                   handleFilePick(e.dataTransfer.files[0]);
                 }}
                 className={cn(
-                  'flex cursor-pointer flex-col items-center justify-center rounded-card border border-dashed px-4 py-6 text-center transition-colors',
+                  'flex cursor-pointer flex-col items-center justify-center rounded-card border border-dashed px-4 py-6 text-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
                   dragging
                     ? 'border-primary bg-row-hover'
                     : 'border-hairline-strong bg-paper hover:bg-row-hover',
@@ -585,22 +660,33 @@ const DocumentsModule: React.FC = () => {
 
               <div className="space-y-1.5">
                 <Label htmlFor="doc-client">Client</Label>
-                <select
-                  ref={clientRef}
-                  id="doc-client"
-                  value={form.clientId}
-                  onChange={e => setForm(f => ({ ...f, clientId: e.target.value, caseId: '' }))}
-                  onBlur={() => handleBlur('clientId')}
-                  aria-invalid={!!errors.clientId}
-                  className="flex h-10 w-full rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                <Select
+                  value={form.clientId || undefined}
+                  onValueChange={val => {
+                    setForm(f => ({ ...f, clientId: val, caseId: '' }));
+                    setErrors(prev => {
+                      const next = { ...prev };
+                      delete next.clientId;
+                      return next;
+                    });
+                  }}
                 >
-                  <option value="">Select client…</option>
-                  {clients.map(c => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger
+                    ref={clientRef}
+                    id="doc-client"
+                    aria-invalid={!!errors.clientId}
+                    onBlur={() => handleBlur('clientId')}
+                  >
+                    <SelectValue placeholder="Select client…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {clients.map(c => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 {touched.clientId && errors.clientId && (
                   <p className="flex items-center gap-1.5 text-xs text-error">
                     <AlertCircle className="h-3.5 w-3.5 shrink-0" />
@@ -611,52 +697,61 @@ const DocumentsModule: React.FC = () => {
 
               <div className="space-y-1.5">
                 <Label htmlFor="doc-case">Related case (optional)</Label>
-                <select
-                  id="doc-case"
-                  value={form.caseId}
+                <Select
+                  value={form.caseId || '__none__'}
                   disabled={!form.clientId}
-                  onChange={e => setForm(f => ({ ...f, caseId: e.target.value }))}
-                  className="flex h-10 w-full rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                  onValueChange={val => setForm(f => ({ ...f, caseId: val === '__none__' ? '' : val }))}
                 >
-                  <option value="">None</option>
-                  {clientCases.map(c => (
-                    <option key={c.id} value={c.id}>
-                      {c.caseNo} — {c.title}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id="doc-case">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__">None</SelectItem>
+                    {clientCases.map(c => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.caseNo} — {c.title}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1.5">
                 <Label htmlFor="doc-type">Document category</Label>
-                <select
-                  id="doc-type"
+                <Select
                   value={form.type}
-                  onChange={e => setForm(f => ({ ...f, type: e.target.value as DocType }))}
-                  className="flex h-10 w-full rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                  onValueChange={val => setForm(f => ({ ...f, type: val as DocType }))}
                 >
-                  {DOC_TYPES.map(t => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id="doc-type">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {DOC_TYPES.map(t => (
+                      <SelectItem key={t} value={t}>
+                        {t}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1.5">
                 <Label htmlFor="doc-ext">File format</Label>
-                <select
-                  id="doc-ext"
+                <Select
                   value={form.fileExt}
-                  onChange={e => setForm(f => ({ ...f, fileExt: e.target.value }))}
-                  className="flex h-10 w-full rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                  onValueChange={val => setForm(f => ({ ...f, fileExt: val }))}
                 >
-                  {['pdf', 'docx', 'xlsx', 'jpg', 'png'].map(ext => (
-                    <option key={ext} value={ext}>
-                      {ext.toUpperCase()}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id="doc-ext">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {['pdf', 'docx', 'xlsx', 'jpg', 'png'].map(ext => (
+                      <SelectItem key={ext} value={ext}>
+                        {ext.toUpperCase()}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="rounded-md border border-hairline bg-paper px-3 py-2 text-xs text-ink-muted">
@@ -689,18 +784,18 @@ const DocumentsModule: React.FC = () => {
       <AlertDialog open={!!confirmDelete} onOpenChange={v => { if (!v) setConfirmDelete(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Remove document?</AlertDialogTitle>
+            <AlertDialogTitle>Delete document &ldquo;{confirmDelete?.name}&rdquo;?</AlertDialogTitle>
             <AlertDialogDescription>
-              This removes {confirmDelete?.name} from the document register. You can undo immediately from the notification.
+              This deletes &ldquo;{confirmDelete?.name}&rdquo; from the firm document register and removes its index entry. You can undo this immediately from the notification.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleConfirmDelete}
-              className="border border-error bg-error text-paper hover:bg-error/90"
+              className={buttonVariants({ variant: 'destructiveSolid' })}
             >
-              Remove document
+              Delete document
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

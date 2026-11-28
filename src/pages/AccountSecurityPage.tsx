@@ -7,6 +7,7 @@ import {
   KeyRound,
   LogOut,
   Printer,
+  RefreshCw,
   ShieldCheck,
 } from 'lucide-react';
 import { toast } from '@/components/ui/sonner';
@@ -18,7 +19,6 @@ import {
 import { usePracticeMutations, useScheduledAction, useSessions } from '@/api/hooks';
 import { useAuth } from '@/contexts/AuthContext';
 import { formatEATDateTime } from '@/lib/dates';
-import { BackButton } from '@/components/BackButton';
 import { PageHeader } from '@/components/PageHeader';
 import { QrCodeMark } from '@/components/QrCodeMark';
 import { RoleBadge } from '@/components/StatusBadge';
@@ -33,11 +33,12 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
 import { Label } from '@/components/ui/label';
+import { Skeleton } from '@/components/ui/skeleton';
 
 const AccountSecurityPage: React.FC = () => {
   const { user, expireSession } = useAuth();
@@ -156,7 +157,6 @@ const AccountSecurityPage: React.FC = () => {
         title="Account & security"
         subtitle="Manage your password, authenticator app, recovery codes, and active sessions."
         showSeal={false}
-        backLink={<BackButton fallback="/app/today" />}
       />
 
       {/* Profile summary */}
@@ -356,37 +356,58 @@ const AccountSecurityPage: React.FC = () => {
           <CardTitle className="text-base font-medium">Active sessions</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="divide-y divide-hairline">
-            {sessions.map(s => (
-              <div
-                key={s.id}
-                className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-2 text-sm font-medium text-ink-900">
-                    <span>{s.device}</span>
-                    {s.current && <Badge variant="success">This device</Badge>}
+          {sessionsQ.isLoading ? (
+            <div className="space-y-3">
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-12 w-full" />
+            </div>
+          ) : sessionsQ.isError ? (
+            <div className="flex items-center justify-between gap-4 py-2">
+              <span className="flex items-center gap-2 text-sm text-error">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                Could not load active sessions.
+              </span>
+              <Button variant="secondary" size="sm" onClick={() => sessionsQ.refetch()}>
+                <RefreshCw className="h-3.5 w-3.5" />
+                Retry
+              </Button>
+            </div>
+          ) : sessions.length === 0 ? (
+            <p className="py-2 text-sm text-ink-muted">No active sessions recorded.</p>
+          ) : (
+            <div className="divide-y divide-hairline">
+              {sessions.map(s => (
+                <div
+                  key={s.id}
+                  className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2 text-sm font-medium text-ink-900">
+                      <span>{s.device}</span>
+                      {s.current && <Badge variant="success">This device</Badge>}
+                    </div>
+                    <div className="text-xs text-ink-muted">
+                      {s.location} · Last active {formatEATDateTime(s.lastActiveAt)}
+                    </div>
                   </div>
-                  <div className="text-xs text-ink-muted">
-                    {s.location} · Last active {formatEATDateTime(s.lastActiveAt)}
-                  </div>
+                  {!s.current && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={signOutSession.isPending}
+                      onClick={async () => {
+                        await signOutSession.mutateAsync(s.id);
+                        toast.success(`Signed out ${s.device}.`);
+                      }}
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      Sign out
+                    </Button>
+                  )}
                 </div>
-                {!s.current && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={async () => {
-                      await signOutSession.mutateAsync(s.id);
-                      toast.success(`Signed out ${s.device}.`);
-                    }}
-                  >
-                    <LogOut className="h-3.5 w-3.5" />
-                    Sign out
-                  </Button>
-                )}
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -461,7 +482,7 @@ const AccountSecurityPage: React.FC = () => {
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleScheduleFirmDeletion}
-              className="border border-error bg-error text-paper hover:bg-error/90"
+              className={buttonVariants({ variant: 'destructiveSolid' })}
             >
               Start 48-hour waiting period
             </AlertDialogAction>

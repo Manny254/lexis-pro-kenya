@@ -21,6 +21,7 @@ import CommunicationsModule from '@/components/dashboard/modules/CommunicationsM
 import LeadsModule from '@/components/dashboard/modules/LeadsModule';
 import Index from '@/pages/Index';
 import FirmWebsite from '@/pages/FirmWebsite';
+import FirmInsightPage from '@/pages/FirmInsightPage';
 import NotFound from '@/pages/NotFound';
 import { ClientFilePage } from '@/pages/ClientFilePage';
 import { CaseFilePage } from '@/pages/CaseFilePage';
@@ -71,6 +72,7 @@ const App = () => (
             <Routes>
               <Route path="/" element={<Index />} />
               <Route path="/chambers" element={<FirmWebsite />} />
+              <Route path="/chambers/insights/:slug" element={<FirmInsightPage />} />
               <Route path="/sign-in" element={<SignInPage />} />
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />

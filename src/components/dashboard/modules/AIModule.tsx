@@ -2,11 +2,17 @@ import React, { useState } from 'react';
 import { Download, Pencil, Sparkles, X } from 'lucide-react';
 import { useCases } from '@/api/hooks';
 import { PageHeader } from '@/components/PageHeader';
-import { BackButton } from '@/components/BackButton';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 
@@ -96,7 +102,7 @@ const DraftReviewPanel: React.FC<{ draft: Draft; onClose: () => void }> = ({ dra
                 type="button"
                 onClick={() => setPreviewAs(r)}
                 className={cn(
-                  'rounded px-3 py-1 text-xs font-medium transition-colors',
+                  'rounded px-3 py-1 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
                   previewAs === r ? 'bg-primary text-paper' : 'text-ink-700 hover:text-ink-900',
                 )}
               >
@@ -121,7 +127,7 @@ const DraftReviewPanel: React.FC<{ draft: Draft; onClose: () => void }> = ({ dra
               <Button variant="secondary" size="sm" onClick={() => void navigator.clipboard.writeText(text)}>
                 Copy text
               </Button>
-              <Button variant="ghost" size="iconSm" title="Edit">
+              <Button variant="ghost" size="iconSm" title="Edit" aria-label="Edit draft text">
                 <Pencil className="h-3.5 w-3.5" />
               </Button>
             </div>
@@ -163,7 +169,6 @@ const AIModule: React.FC = () => {
       <PageHeader
         title="Drafts"
         subtitle="Generate and review assisted legal document drafts."
-        backLink={<BackButton fallback="/app/today" />}
       />
 
       <Card>
@@ -175,33 +180,33 @@ const AIModule: React.FC = () => {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="draft-case">Related case</Label>
-              <select
-                id="draft-case"
-                value={selectedCase}
-                onChange={e => setSelectedCase(e.target.value)}
-                className="flex h-10 w-full rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
-              >
-                <option value="">Select case…</option>
-                {cases.map(c => (
-                  <option key={c.id} value={c.id}>
-                    {c.title} · {c.caseNo}
-                  </option>
-                ))}
-              </select>
+              <Select value={selectedCase || undefined} onValueChange={setSelectedCase}>
+                <SelectTrigger id="draft-case">
+                  <SelectValue placeholder="Select case…" />
+                </SelectTrigger>
+                <SelectContent>
+                  {cases.map(c => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.title} · {c.caseNo}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="draft-type">Document type</Label>
-              <select
-                id="draft-type"
-                value={docType}
-                onChange={e => setDocType(e.target.value)}
-                className="flex h-10 w-full rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
-              >
-                <option value="">Select type…</option>
-                {DOC_TYPES.map(t => (
-                  <option key={t}>{t}</option>
-                ))}
-              </select>
+              <Select value={docType || undefined} onValueChange={setDocType}>
+                <SelectTrigger id="draft-type">
+                  <SelectValue placeholder="Select type…" />
+                </SelectTrigger>
+                <SelectContent>
+                  {DOC_TYPES.map(t => (
+                    <SelectItem key={t} value={t}>
+                      {t}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
           <Button className="w-full">
@@ -244,7 +249,7 @@ const AIModule: React.FC = () => {
                       <Button variant="secondary" size="sm" onClick={() => setReviewing(d)}>
                         View
                       </Button>
-                      <Button variant="ghost" size="iconSm" title="Download">
+                      <Button variant="ghost" size="iconSm" title="Download" aria-label={`Download ${d.title}`}>
                         <Download className="h-3.5 w-3.5" />
                       </Button>
                     </>

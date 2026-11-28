@@ -1,4 +1,5 @@
 import { IS_DEMO_MODE } from '@/config';
+import { DEMO_EXPIRED_CODE } from '@/data/demoUsers';
 import { appendAudit, db, generateRecoveryCodes, wait } from '@/api/store';
 import type { User, UserRole } from '@/types';
 
@@ -60,7 +61,9 @@ export async function signInWithPassword(email: string, password: string): Promi
   }
 
   const normalized = email.trim().toLowerCase();
-  const user = db.users.find(u => u.email.toLowerCase() === normalized && u.password === password);
+  const user = IS_DEMO_MODE
+    ? db.users.find(u => u.email.toLowerCase() === normalized && u.password === password)
+    : undefined;
   const member = user ? db.teamMembers.find(m => m.email.toLowerCase() === normalized) : null;
 
   if (!user || (member && member.status === 'Inactive')) {
@@ -107,7 +110,7 @@ export async function verifyTwoFactorCode(
 
   const trimmed = code.trim();
   if (mode === 'totp') {
-    if (trimmed === '999999') {
+    if (IS_DEMO_MODE && trimmed === DEMO_EXPIRED_CODE) {
       throw new Error('This verification code has expired. Enter the current 6-digit code.');
     }
     if (!/^\d{6}$/.test(trimmed) || trimmed === '000000') {

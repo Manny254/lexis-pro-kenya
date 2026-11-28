@@ -1,11 +1,13 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   AlertTriangle,
   Calendar as CalendarIcon,
   ChevronLeft,
   ChevronRight,
+  ExternalLink,
+  MoreHorizontal,
   Plus,
   RefreshCw,
   Trash2,
@@ -16,7 +18,6 @@ import { useCases, useClients, useHearings, usePracticeMutations } from '@/api/h
 import { formatKenyanDate, formatRelativeDays, getDaysUntil } from '@/lib/dates';
 import { HEARING_TYPES, KENYAN_COURTS, type Hearing, type HearingType } from '@/types';
 import { PageHeader } from '@/components/PageHeader';
-import { BackButton } from '@/components/BackButton';
 import { UnsavedChangesDialog } from '@/components/UnsavedChangesDialog';
 import {
   AlertDialog,
@@ -29,8 +30,8 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -38,8 +39,22 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
@@ -81,6 +96,7 @@ const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 const CalendarModule: React.FC = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const canEdit = user?.role === 'admin' || user?.role === 'attorney';
   const hearingsQ = useHearings();
   const casesQ = useCases();
@@ -107,7 +123,7 @@ const CalendarModule: React.FC = () => {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
 
-  const caseRef = useRef<HTMLSelectElement>(null);
+  const caseRef = useRef<HTMLButtonElement>(null);
   const titleRef = useRef<HTMLInputElement>(null);
   const dateRef = useRef<HTMLInputElement>(null);
   const timeRef = useRef<HTMLInputElement>(null);
@@ -305,14 +321,17 @@ const CalendarModule: React.FC = () => {
             </div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
               {client && (
-                <Link to={`/app/clients/${client.id}`} className="hover:text-ink-900 hover:underline">
+                <Link
+                  to={`/app/clients/${client.id}`}
+                  className="rounded-sm hover:text-ink-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                >
                   {client.name}
                 </Link>
               )}
               {relCase && (
                 <Link
                   to={`/app/cases/${relCase.id}`}
-                  className="font-mono hover:text-ink-900 hover:underline"
+                  className="rounded-sm font-mono hover:text-ink-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 >
                   {relCase.caseNo}
                 </Link>
@@ -322,17 +341,47 @@ const CalendarModule: React.FC = () => {
           </div>
         </div>
 
-        {!faded && canEdit && (
+        {(relCase || client || (!faded && canEdit)) && (
           <div className="flex shrink-0 items-center justify-end">
-            <Button
-              variant="ghost"
-              size="iconSm"
-              aria-label={`Remove ${h.title}`}
-              className="text-error hover:bg-error/10 hover:text-error"
-              onClick={() => setConfirmDelete(h)}
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="iconSm"
+                  aria-label={`Actions for ${h.title}`}
+                  className="text-ink-muted hover:text-ink-900"
+                >
+                  <MoreHorizontal className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {relCase && (
+                  <DropdownMenuItem onClick={() => navigate(`/app/cases/${relCase.id}`)}>
+                    <ExternalLink className="h-3.5 w-3.5 text-ink-700" />
+                    Open case file
+                  </DropdownMenuItem>
+                )}
+                {client && (
+                  <DropdownMenuItem onClick={() => navigate(`/app/clients/${client.id}`)}>
+                    <ExternalLink className="h-3.5 w-3.5 text-ink-700" />
+                    Open client file
+                  </DropdownMenuItem>
+                )}
+                {!faded && canEdit && (
+                  <>
+                    {(relCase || client) && <DropdownMenuSeparator />}
+                    <DropdownMenuItem
+                      onClick={() => setConfirmDelete(h)}
+                      className="text-error focus:bg-error/10 focus:text-error"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Delete
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         )}
       </div>
@@ -344,17 +393,22 @@ const CalendarModule: React.FC = () => {
       <PageHeader
         title="Court calendar"
         subtitle="Hearings, mentions, rulings, and statutory court dates."
-        backLink={<BackButton fallback="/app/today" />}
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-md border border-hairline bg-surface p-0.5">
+            <div
+              role="tablist"
+              aria-label="Calendar view"
+              className="inline-flex rounded-md border border-hairline bg-surface p-0.5"
+            >
               {(['agenda', 'week', 'month'] as const).map(v => (
                 <button
                   key={v}
                   type="button"
+                  role="tab"
+                  aria-selected={view === v}
                   onClick={() => setView(v)}
                   className={cn(
-                    'rounded px-3 py-1.5 text-xs font-medium capitalize transition-colors',
+                    'min-h-[40px] rounded px-3 text-xs font-medium capitalize transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:min-h-[36px]',
                     view === v ? 'bg-primary text-paper' : 'text-ink-700 hover:text-ink-900',
                   )}
                 >
@@ -478,7 +532,7 @@ const CalendarModule: React.FC = () => {
                           key={h.id}
                           to={h.caseId ? `/app/cases/${h.caseId}` : '/app/calendar'}
                           className={cn(
-                            'block truncate rounded border px-1.5 py-0.5 text-[11px] font-medium transition-colors',
+                            'block truncate rounded border px-1.5 py-0.5 text-[11px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
                             getDaysUntil(h.date) >= 0 && getDaysUntil(h.date) <= 3
                               ? 'border-error/30 bg-error/10 text-error'
                               : 'border-hairline bg-paper text-ink-900 hover:bg-row-hover',
@@ -522,7 +576,7 @@ const CalendarModule: React.FC = () => {
                           <Link
                             key={h.id}
                             to={h.caseId ? `/app/cases/${h.caseId}` : '/app/calendar'}
-                            className="block rounded-md border border-hairline bg-paper p-2 text-xs transition-colors hover:bg-row-hover"
+                            className="block rounded-md border border-hairline bg-paper p-2 text-xs transition-colors duration-150 hover:bg-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
                           >
                             <div className="font-medium text-ink-900">{h.title}</div>
                             <div className="mt-0.5 text-[11px] text-ink-muted">{h.time}</div>
@@ -590,22 +644,33 @@ const CalendarModule: React.FC = () => {
             <div className="space-y-4 px-6 pb-6">
               <div className="space-y-1.5">
                 <Label htmlFor="hearing-case">Related case</Label>
-                <select
-                  ref={caseRef}
-                  id="hearing-case"
-                  value={form.caseId}
-                  onChange={e => setForm(f => ({ ...f, caseId: e.target.value }))}
-                  onBlur={() => handleBlur('caseId')}
-                  aria-invalid={!!errors.caseId}
-                  className="flex h-10 w-full rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                <Select
+                  value={form.caseId || undefined}
+                  onValueChange={val => {
+                    setForm(f => ({ ...f, caseId: val }));
+                    setErrors(prev => {
+                      const next = { ...prev };
+                      delete next.caseId;
+                      return next;
+                    });
+                  }}
                 >
-                  <option value="">Select case…</option>
-                  {cases.map(c => (
-                    <option key={c.id} value={c.id}>
-                      {c.title} ({c.caseNo})
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger
+                    ref={caseRef}
+                    id="hearing-case"
+                    aria-invalid={!!errors.caseId}
+                    onBlur={() => handleBlur('caseId')}
+                  >
+                    <SelectValue placeholder="Select case…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {cases.map(c => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.title} ({c.caseNo})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 {touched.caseId && errors.caseId && (
                   <p className="flex items-center gap-1.5 text-xs text-error">
                     <AlertCircle className="h-3.5 w-3.5 shrink-0" />
@@ -636,34 +701,40 @@ const CalendarModule: React.FC = () => {
 
               <div className="space-y-1.5">
                 <Label htmlFor="hearing-court">Court</Label>
-                <select
-                  id="hearing-court"
+                <Select
                   value={form.court}
-                  onChange={e => setForm(f => ({ ...f, court: e.target.value }))}
-                  className="flex h-10 w-full rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                  onValueChange={val => setForm(f => ({ ...f, court: val }))}
                 >
-                  {KENYAN_COURTS.map(c => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id="hearing-court">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {KENYAN_COURTS.map(c => (
+                      <SelectItem key={c} value={c}>
+                        {c}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1.5">
                 <Label htmlFor="hearing-type">Appearance type</Label>
-                <select
-                  id="hearing-type"
+                <Select
                   value={form.type}
-                  onChange={e => setForm(f => ({ ...f, type: e.target.value as HearingType }))}
-                  className="flex h-10 w-full rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                  onValueChange={val => setForm(f => ({ ...f, type: val as HearingType }))}
                 >
-                  {HEARING_TYPES.map(t => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id="hearing-type">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {HEARING_TYPES.map(t => (
+                      <SelectItem key={t} value={t}>
+                        {t}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1.5">
@@ -750,18 +821,19 @@ const CalendarModule: React.FC = () => {
       <AlertDialog open={!!confirmDelete} onOpenChange={v => { if (!v) setConfirmDelete(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Remove hearing from calendar?</AlertDialogTitle>
+            <AlertDialogTitle>Delete hearing &ldquo;{confirmDelete?.title}&rdquo;?</AlertDialogTitle>
             <AlertDialogDescription>
-              This removes {confirmDelete?.title} from the firm calendar. You can undo immediately after.
+              This deletes &ldquo;{confirmDelete?.title}&rdquo; scheduled for{' '}
+              {confirmDelete ? formatKenyanDate(confirmDelete.date) : ''} at {confirmDelete?.court} from the firm calendar. You can undo this immediately from the notification.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleConfirmDelete}
-              className="border border-error bg-error text-paper hover:bg-error/90"
+              className={buttonVariants({ variant: 'destructiveSolid' })}
             >
-              Remove hearing
+              Delete hearing
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

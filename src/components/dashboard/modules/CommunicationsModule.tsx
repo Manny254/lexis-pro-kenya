@@ -1,8 +1,10 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
+  ExternalLink,
   MessageSquare,
+  MoreHorizontal,
   Plus,
   RefreshCw,
   Search,
@@ -14,7 +16,6 @@ import { useClients, useMessages, usePracticeMutations } from '@/api/hooks';
 import { formatKenyanDate, getDaysUntil } from '@/lib/dates';
 import { COMM_TYPES, type CommType, type Message } from '@/types';
 import { PageHeader } from '@/components/PageHeader';
-import { BackButton } from '@/components/BackButton';
 import { PaginationBar } from '@/components/PaginationBar';
 import { UnsavedChangesDialog } from '@/components/UnsavedChangesDialog';
 import {
@@ -28,7 +29,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
   Dialog,
@@ -37,8 +38,22 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
@@ -47,6 +62,7 @@ const PAGE_SIZE = 8;
 
 const CommunicationsModule: React.FC = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const messagesQ = useMessages();
   const clientsQ = useClients();
   const { createMessage, deleteMessage, restoreMessages } = usePracticeMutations();
@@ -69,7 +85,7 @@ const CommunicationsModule: React.FC = () => {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
 
-  const clientRef = useRef<HTMLSelectElement>(null);
+  const clientRef = useRef<HTMLButtonElement>(null);
   const contentRef = useRef<HTMLTextAreaElement>(null);
 
   const messages = useMemo(() => messagesQ.data ?? [], [messagesQ.data]);
@@ -188,7 +204,6 @@ const CommunicationsModule: React.FC = () => {
       <PageHeader
         title="Communications"
         subtitle="Calls, letters, meetings, and client follow-up dates."
-        backLink={<BackButton fallback="/app/today" />}
         action={
           <Button onClick={() => setShowAdd(true)}>
             <Plus className="h-4 w-4" />
@@ -221,38 +236,44 @@ const CommunicationsModule: React.FC = () => {
             className="pl-9"
           />
         </div>
-        <select
+        <Select
           value={clientFilter}
-          onChange={e => {
-            setClientFilter(e.target.value);
+          onValueChange={val => {
+            setClientFilter(val);
             setPage(1);
           }}
-          aria-label="Filter by client"
-          className="h-10 rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
         >
-          <option value="All">All clients</option>
-          {clients.map(c => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-        <select
+          <SelectTrigger aria-label="Filter by client" className="w-full sm:w-[195px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="All">All clients</SelectItem>
+            {clients.map(c => (
+              <SelectItem key={c.id} value={c.id}>
+                {c.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
           value={typeFilter}
-          onChange={e => {
-            setTypeFilter(e.target.value as 'All' | CommType);
+          onValueChange={val => {
+            setTypeFilter(val as 'All' | CommType);
             setPage(1);
           }}
-          aria-label="Filter by channel"
-          className="h-10 rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
         >
-          <option value="All">All channels</option>
-          {COMM_TYPES.map(t => (
-            <option key={t} value={t}>
-              {t}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger aria-label="Filter by channel" className="w-full sm:w-[165px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="All">All channels</SelectItem>
+            {COMM_TYPES.map(t => (
+              <SelectItem key={t} value={t}>
+                {t}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       {/* Ledger */}
@@ -330,7 +351,10 @@ const CommunicationsModule: React.FC = () => {
                       </TableCell>
                       <TableCell>
                         {client ? (
-                          <Link to={`/app/clients/${client.id}`} className="font-medium text-ink-900 hover:underline">
+                          <Link
+                            to={`/app/clients/${client.id}`}
+                            className="rounded-sm font-medium text-ink-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                          >
                             {client.name}
                           </Link>
                         ) : (
@@ -359,15 +383,37 @@ const CommunicationsModule: React.FC = () => {
                         <div>{m.author}</div>
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button
-                          variant="ghost"
-                          size="iconSm"
-                          aria-label="Remove entry"
-                          className="text-error hover:bg-error/10 hover:text-error"
-                          onClick={() => setConfirmDelete(m)}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="iconSm"
+                              aria-label={`Actions for ${m.type} note`}
+                              className="text-ink-muted hover:text-ink-900"
+                            >
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            {client && (
+                              <>
+                                <DropdownMenuItem onClick={() => navigate(`/app/clients/${client.id}`)}>
+                                  <ExternalLink className="h-3.5 w-3.5 text-ink-700" />
+                                  Open client file
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                              </>
+                            )}
+                            <DropdownMenuItem
+                              onClick={() => setConfirmDelete(m)}
+                              className="text-error focus:bg-error/10 focus:text-error"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Delete
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </TableCell>
                     </TableRow>
                   );
@@ -383,8 +429,43 @@ const CommunicationsModule: React.FC = () => {
               return (
                 <div key={m.id} className="space-y-2 p-4">
                   <div className="flex items-start justify-between gap-2">
-                    <Badge variant="info">{m.type}</Badge>
-                    <span className="text-xs text-ink-muted">{formatKenyanDate(m.date)}</span>
+                    <div className="flex items-center gap-2">
+                      <Badge variant={m.type === 'WhatsApp' ? 'success' : m.type === 'Call' ? 'brass' : 'info'}>
+                        {m.type}
+                      </Badge>
+                      <span className="text-xs text-ink-muted">{formatKenyanDate(m.date)}</span>
+                    </div>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="iconSm"
+                          aria-label={`Actions for ${m.type} note`}
+                          className="-mr-1 -mt-1 text-ink-muted hover:text-ink-900"
+                        >
+                          <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        {client && (
+                          <>
+                            <DropdownMenuItem onClick={() => navigate(`/app/clients/${client.id}`)}>
+                              <ExternalLink className="h-3.5 w-3.5 text-ink-700" />
+                              Open client file
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                          </>
+                        )}
+                        <DropdownMenuItem
+                          onClick={() => setConfirmDelete(m)}
+                          className="text-error focus:bg-error/10 focus:text-error"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Delete
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
                   <div className="font-medium text-ink-900">{client?.name || '—'}</div>
                   <p className="text-sm text-ink-700">{m.content}</p>
@@ -399,18 +480,6 @@ const CommunicationsModule: React.FC = () => {
                       )}
                     </div>
                   )}
-                  <div className="flex justify-end pt-1">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-label="Remove entry"
-                      className="text-error hover:bg-error/10 hover:text-error"
-                      onClick={() => setConfirmDelete(m)}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      Remove
-                    </Button>
-                  </div>
                 </div>
               );
             })}
@@ -441,22 +510,33 @@ const CommunicationsModule: React.FC = () => {
             <div className="space-y-4 px-6 pb-6">
               <div className="space-y-1.5">
                 <Label htmlFor="comm-client">Client</Label>
-                <select
-                  ref={clientRef}
-                  id="comm-client"
-                  value={form.clientId}
-                  onChange={e => setForm(f => ({ ...f, clientId: e.target.value }))}
-                  onBlur={() => handleBlur('clientId')}
-                  aria-invalid={!!errors.clientId}
-                  className="flex h-10 w-full rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                <Select
+                  value={form.clientId || undefined}
+                  onValueChange={val => {
+                    setForm(f => ({ ...f, clientId: val }));
+                    setErrors(prev => {
+                      const next = { ...prev };
+                      delete next.clientId;
+                      return next;
+                    });
+                  }}
                 >
-                  <option value="">Select client…</option>
-                  {clients.map(c => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger
+                    ref={clientRef}
+                    id="comm-client"
+                    aria-invalid={!!errors.clientId}
+                    onBlur={() => handleBlur('clientId')}
+                  >
+                    <SelectValue placeholder="Select client…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {clients.map(c => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 {touched.clientId && errors.clientId && (
                   <p className="flex items-center gap-1.5 text-xs text-error">
                     <AlertCircle className="h-3.5 w-3.5 shrink-0" />
@@ -467,18 +547,21 @@ const CommunicationsModule: React.FC = () => {
 
               <div className="space-y-1.5">
                 <Label htmlFor="comm-type">Channel</Label>
-                <select
-                  id="comm-type"
+                <Select
                   value={form.type}
-                  onChange={e => setForm(f => ({ ...f, type: e.target.value as CommType }))}
-                  className="flex h-10 w-full rounded-md border border-hairline-strong bg-surface px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                  onValueChange={val => setForm(f => ({ ...f, type: val as CommType }))}
                 >
-                  {COMM_TYPES.map(t => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id="comm-type">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {COMM_TYPES.map(t => (
+                      <SelectItem key={t} value={t}>
+                        {t}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1.5">
@@ -536,18 +619,19 @@ const CommunicationsModule: React.FC = () => {
       <AlertDialog open={!!confirmDelete} onOpenChange={v => { if (!v) setConfirmDelete(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Remove communication entry?</AlertDialogTitle>
+            <AlertDialogTitle>Delete communication entry?</AlertDialogTitle>
             <AlertDialogDescription>
-              This removes the note from the communications log. You can undo immediately from the notification.
+              This deletes the {confirmDelete?.type.toLowerCase()} entry logged by {confirmDelete?.author} for{' '}
+              {clients.find(c => c.id === confirmDelete?.clientId)?.name || 'this client'}. You can undo this immediately from the notification.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleConfirmDelete}
-              className="border border-error bg-error text-paper hover:bg-error/90"
+              className={buttonVariants({ variant: 'destructiveSolid' })}
             >
-              Remove entry
+              Delete entry
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

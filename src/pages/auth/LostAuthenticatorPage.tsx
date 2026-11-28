@@ -64,7 +64,7 @@ const LostAuthenticatorPage: React.FC = () => {
               </p>
               <Link
                 to="/sign-in"
-                className="mt-2 inline-block text-xs font-medium text-ink-900 underline underline-offset-2"
+                className="mt-2 inline-block rounded-sm text-xs font-medium text-ink-900 underline underline-offset-2 transition-colors duration-150 hover:text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
                 Return to sign in
               </Link>
@@ -79,11 +79,9 @@ const LostAuthenticatorPage: React.FC = () => {
                 <p className="text-ink-700">
                   All {result.notifiedAdmins} active firm administrator(s) have been notified and recorded in the audit log. A mandatory waiting period applies before your authenticator can be cleared.
                 </p>
-                <Link to="/sign-in">
-                  <Button variant="secondary" size="sm">
-                    Back to sign in
-                  </Button>
-                </Link>
+                <Button asChild variant="secondary" size="sm">
+                  <Link to="/sign-in">Back to sign in</Link>
+                </Button>
               </div>
             ) : (
               <form onSubmit={handleSubmit} noValidate className="space-y-4 border-t border-hairline pt-4">
@@ -121,7 +119,7 @@ const LostAuthenticatorPage: React.FC = () => {
 
             <Link
               to="/sign-in"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted hover:text-ink-900"
+              className="inline-flex items-center gap-1.5 rounded-sm text-xs font-medium text-ink-muted transition-colors duration-150 hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               Back to sign in

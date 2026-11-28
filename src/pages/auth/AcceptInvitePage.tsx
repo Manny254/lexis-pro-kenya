@@ -113,9 +113,9 @@ const AcceptInvitePage: React.FC = () => {
                 <p className="text-sm text-ink-muted">
                   The invitation link may have expired, been revoked, or already been used. Ask your firm administrator to send a fresh invitation.
                 </p>
-                <Link to="/sign-in">
-                  <Button variant="secondary">Go to sign in</Button>
-                </Link>
+                <Button asChild variant="secondary">
+                  <Link to="/sign-in">Go to sign in</Link>
+                </Button>
               </div>
             ) : (
               <form onSubmit={handleSubmit} noValidate className="space-y-4">

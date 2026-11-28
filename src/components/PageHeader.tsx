@@ -16,19 +16,23 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   action,
   backLink,
 }) => (
-  <div className="mb-6 flex flex-col gap-3 border-b border-hairline pb-5 sm:flex-row sm:items-end sm:justify-between">
-    <div className="space-y-1">
-      {backLink && <div className="mb-1">{backLink}</div>}
-      {showSeal && (
-        <div className="mb-1">
-          <PrivilegedSealMark />
+  <header className="mb-6 border-b border-hairline pb-4">
+    {backLink && <div className="mb-2">{backLink}</div>}
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+      <div className="min-w-0 space-y-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          <h1 className="font-serif text-[32px] font-medium leading-[40px] tracking-tight text-ink-900">
+            {title}
+          </h1>
+          {showSeal && <PrivilegedSealMark />}
+        </div>
+        {subtitle && <p className="text-sm text-ink-muted">{subtitle}</p>}
+      </div>
+      {action && (
+        <div className="flex shrink-0 flex-wrap items-center gap-3 sm:pt-1">
+          {action}
         </div>
       )}
-      <h1 className="font-serif text-[32px] font-medium leading-[40px] tracking-tight text-ink-900">
-        {title}
-      </h1>
-      {subtitle && <p className="text-sm text-ink-muted">{subtitle}</p>}
     </div>
-    {action && <div className="flex shrink-0 flex-wrap items-center gap-2">{action}</div>}
-  </div>
+  </header>
 );

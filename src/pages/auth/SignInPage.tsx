@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, KeyRound, Lock, ShieldCheck } from 'lucide-react';
 import { IS_DEMO_MODE } from '@/config';
+import { DEMO_EXPIRED_CODE } from '@/data/demoUsers';
 import {
   getDemoAccounts,
   signInWithPassword,
@@ -125,7 +126,7 @@ const SignInPage: React.FC = () => {
         <div className="flex items-center gap-3">
           <Link
             to="/chambers"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted hover:text-ink-900"
+            className="inline-flex items-center gap-1.5 rounded-sm text-xs font-medium text-ink-muted transition-colors duration-150 hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Public chambers site
@@ -133,7 +134,7 @@ const SignInPage: React.FC = () => {
           <span className="text-hairline-strong">·</span>
           <Link
             to="/"
-            className="text-xs font-medium text-ink-muted hover:text-ink-900"
+            className="rounded-sm text-xs font-medium text-ink-muted transition-colors duration-150 hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             Lexis Pro
           </Link>
@@ -198,7 +199,7 @@ const SignInPage: React.FC = () => {
                     <Label htmlFor="signin-password">Password</Label>
                     <Link
                       to="/forgot-password"
-                      className="text-xs font-medium text-ink-700 underline-offset-2 hover:text-ink-900 hover:underline"
+                      className="rounded-sm text-xs font-medium text-ink-700 underline-offset-2 transition-colors duration-150 hover:text-ink-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                     >
                       Forgot password?
                     </Link>
@@ -259,9 +260,11 @@ const SignInPage: React.FC = () => {
                         <InputOTPSlot index={5} />
                       </InputOTPGroup>
                     </InputOTP>
-                    <p className="text-xs text-ink-muted">
-                      In this preview, any 6 digits work (use 000000 to test an invalid code or 999999 for an expired code).
-                    </p>
+                    {IS_DEMO_MODE && (
+                      <p className="text-xs text-ink-muted">
+                        In this preview, any 6 digits work (use 000000 to test an invalid code or {DEMO_EXPIRED_CODE} for an expired code).
+                      </p>
+                    )}
                   </div>
                 ) : (
                   <div className="space-y-1.5">
@@ -288,14 +291,14 @@ const SignInPage: React.FC = () => {
                       setVerifyMode(m => (m === 'totp' ? 'recovery' : 'totp'));
                       setVerifyError('');
                     }}
-                    className="inline-flex items-center gap-1 font-medium text-ink-700 hover:text-ink-900 hover:underline"
+                    className="inline-flex items-center gap-1 rounded-sm font-medium text-ink-700 transition-colors duration-150 hover:text-ink-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   >
                     <KeyRound className="h-3.5 w-3.5" />
                     {verifyMode === 'totp' ? 'Use a recovery code' : 'Use 6-digit authenticator code'}
                   </button>
                   <Link
                     to="/lost-authenticator"
-                    className="text-ink-muted hover:text-ink-900 hover:underline"
+                    className="rounded-sm text-ink-muted transition-colors duration-150 hover:text-ink-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   >
                     Lost authenticator?
                   </Link>
@@ -307,7 +310,7 @@ const SignInPage: React.FC = () => {
                     setStep('credentials');
                     setVerifyError('');
                   }}
-                  className="text-xs text-ink-muted hover:text-ink-900"
+                  className="rounded-sm text-xs text-ink-muted transition-colors duration-150 hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 >
                   Back to email and password
                 </button>
@@ -331,13 +334,13 @@ const SignInPage: React.FC = () => {
                     key={acc.email}
                     type="button"
                     onClick={() => fillDemo(acc)}
-                    className="flex items-center justify-between rounded-md border border-hairline bg-paper px-3 py-2 text-left text-xs transition-colors hover:bg-row-hover"
+                    className="flex flex-col gap-1 rounded-md border border-hairline bg-paper px-3 py-2 text-left text-xs transition-colors duration-150 hover:bg-row-hover active:bg-row-hover/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
                   >
-                    <div>
+                    <div className="min-w-0">
                       <div className="font-medium text-ink-900">{acc.label}</div>
                       <div className="text-ink-muted">{acc.description}</div>
                     </div>
-                    <span className="font-mono text-[11px] text-ink-700">{acc.email}</span>
+                    <span className="shrink-0 font-mono text-[11px] text-ink-700">{acc.email}</span>
                   </button>
                 ))}
               </div>
@@ -346,10 +349,16 @@ const SignInPage: React.FC = () => {
         )}
 
         <div className="flex items-center justify-between text-xs text-ink-muted">
-          <Link to="/accept-invite/demo-invite-valid" className="hover:text-ink-900 hover:underline">
+          <Link
+            to="/accept-invite/demo-invite-valid"
+            className="rounded-sm transition-colors duration-150 hover:text-ink-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          >
             Preview invitation link
           </Link>
-          <Link to="/lost-authenticator" className="hover:text-ink-900 hover:underline">
+          <Link
+            to="/lost-authenticator"
+            className="rounded-sm transition-colors duration-150 hover:text-ink-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          >
             Account recovery help
           </Link>
         </div>

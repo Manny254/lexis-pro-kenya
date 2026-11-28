@@ -89,7 +89,7 @@ const OverviewModule: React.FC = () => {
     () =>
       (casesQ.data ?? []).filter(c => {
         if (c.stage === 'Closed') return false;
-        const hearingDays = getDaysUntil(c.nextHearing);
+        const hearingDays = c.nextHearing ? getDaysUntil(c.nextHearing) : -1;
         const lastOpenedDays = c.lastOpened ? Math.abs(getDaysUntil(c.lastOpened)) : 0;
         return hearingDays < 0 || lastOpenedDays >= 14;
       }),
@@ -142,7 +142,10 @@ const OverviewModule: React.FC = () => {
           <h2 id="today-calendar-heading" className="text-[12px] font-semibold uppercase tracking-[0.08em] text-ink-muted font-sans">
             On the calendar
           </h2>
-          <Link to="/app/calendar" className="text-xs font-medium text-ink-700 hover:text-ink-900">
+          <Link
+            to="/app/calendar"
+            className="rounded-sm text-xs font-medium text-ink-700 transition-colors duration-150 hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          >
             View full calendar
           </Link>
         </div>
@@ -175,7 +178,7 @@ const OverviewModule: React.FC = () => {
                   <Link
                     key={`${item.kind}-${item.id}`}
                     to={targetHref}
-                    className="flex flex-col gap-2 px-5 py-3.5 transition-colors duration-150 hover:bg-row-hover sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-2 px-5 py-3.5 transition-colors duration-150 hover:bg-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
@@ -184,11 +187,13 @@ const OverviewModule: React.FC = () => {
                         )}
                         <span className="text-sm font-medium text-ink-900">{item.title}</span>
                       </div>
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-                        <span>{formatKenyanDate(item.date)}</span>
-                        <span>·</span>
-                        <span>{item.time}</span>
-                        <span>·</span>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-muted">
+                        <span className="whitespace-nowrap">
+                          {formatKenyanDate(item.date)} · {item.time}
+                        </span>
+                        <span aria-hidden="true" className="hidden sm:inline">
+                          ·
+                        </span>
                         <span>{item.subtitle}</span>
                       </div>
                     </div>
@@ -219,7 +224,10 @@ const OverviewModule: React.FC = () => {
           <h2 id="today-attention-heading" className="text-[12px] font-semibold uppercase tracking-[0.08em] text-ink-muted font-sans">
             Needs attention
           </h2>
-          <Link to="/app/tasks" className="text-xs font-medium text-ink-700 hover:text-ink-900">
+          <Link
+            to="/app/tasks"
+            className="rounded-sm text-xs font-medium text-ink-700 transition-colors duration-150 hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          >
             View all tasks
           </Link>
         </div>
@@ -251,7 +259,7 @@ const OverviewModule: React.FC = () => {
                   <Link
                     key={`overdue-${task.id}`}
                     to="/app/tasks"
-                    className="flex flex-col gap-2 px-5 py-3.5 transition-colors duration-150 hover:bg-row-hover sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-2 px-5 py-3.5 transition-colors duration-150 hover:bg-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
@@ -274,7 +282,7 @@ const OverviewModule: React.FC = () => {
                 <Link
                   key={`stale-${cs.id}`}
                   to={`/app/cases/${cs.id}`}
-                  className="flex flex-col gap-2 px-5 py-3.5 transition-colors duration-150 hover:bg-row-hover sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-2 px-5 py-3.5 transition-colors duration-150 hover:bg-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -282,7 +290,7 @@ const OverviewModule: React.FC = () => {
                       <span className="text-sm font-medium text-ink-900">{cs.title}</span>
                     </div>
                     <p className="text-xs text-ink-muted">
-                      {cs.court} · Next date recorded as {formatKenyanDate(cs.nextHearing)}
+                      {cs.court} · {cs.nextHearing ? `Last date · ${formatKenyanDate(cs.nextHearing)}` : 'No hearing date recorded'}
                     </p>
                   </div>
                   <Badge variant="warning" className="self-start sm:self-center">
@@ -302,7 +310,10 @@ const OverviewModule: React.FC = () => {
           <h2 id="today-recent-heading" className="text-[12px] font-semibold uppercase tracking-[0.08em] text-ink-muted font-sans">
             Recently opened
           </h2>
-          <Link to="/app/cases" className="text-xs font-medium text-ink-700 hover:text-ink-900">
+          <Link
+            to="/app/cases"
+            className="rounded-sm text-xs font-medium text-ink-700 transition-colors duration-150 hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          >
             All cases
           </Link>
         </div>
@@ -328,7 +339,7 @@ const OverviewModule: React.FC = () => {
                 <Link
                   key={cs.id}
                   to={`/app/cases/${cs.id}`}
-                  className="flex flex-col gap-2 px-5 py-3.5 transition-colors duration-150 hover:bg-row-hover sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-2 px-5 py-3.5 transition-colors duration-150 hover:bg-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">

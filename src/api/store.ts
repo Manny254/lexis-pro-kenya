@@ -1,5 +1,6 @@
+import { IS_DEMO_MODE } from '@/config';
+import { DEMO_USERS } from '@/data/demoUsers';
 import {
-  DEMO_USERS,
   FIRM_INFO,
   SEED_AUDIT_LOGS,
   SEED_CASES,
@@ -50,23 +51,25 @@ export const db = {
   firmAddress: FIRM_INFO.address,
   firmPhone: FIRM_INFO.phone,
   firmEmail: FIRM_INFO.email,
-  users: DEMO_USERS.map((u, idx): StoredUser => ({
-    id: u.id,
-    email: u.email,
-    name: u.name,
-    role: u.role,
-    lskNumber: u.lskNumber,
-    password: u.password,
-    totpSecret: `JBSWY3DPEHPK3PXP${idx + 1}`,
-    recoveryCodes: Array.from({ length: 10 }, (_, i) =>
-      `REC-${String(idx + 1).padStart(2, '0')}${String(i + 1).padStart(2, '0')}-${((idx + 3) * (i + 7) * 137)
-        .toString(36)
-        .toUpperCase()
-        .padStart(4, '0')
-        .slice(0, 4)}`,
-    ),
-    onboarded: false,
-  })),
+  users: IS_DEMO_MODE
+    ? DEMO_USERS.map((u, idx): StoredUser => ({
+        id: u.id,
+        email: u.email,
+        name: u.name,
+        role: u.role,
+        lskNumber: u.lskNumber,
+        password: u.password,
+        totpSecret: `JBSWY3DPEHPK3PXP${idx + 1}`,
+        recoveryCodes: Array.from({ length: 10 }, (_, i) =>
+          `REC-${String(idx + 1).padStart(2, '0')}${String(i + 1).padStart(2, '0')}-${((idx + 3) * (i + 7) * 137)
+            .toString(36)
+            .toUpperCase()
+            .padStart(4, '0')
+            .slice(0, 4)}`,
+        ),
+        onboarded: false,
+      }))
+    : ([] as StoredUser[]),
   clients: clone<Client[]>(SEED_CLIENTS),
   cases: clone<Case[]>(SEED_CASES),
   hearings: clone<Hearing[]>(SEED_HEARINGS),

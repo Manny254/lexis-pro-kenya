@@ -77,7 +77,7 @@ export const CaseFilePage: React.FC = () => {
             <span className="text-hairline-strong">·</span>
             <Link
               to="/app/cases"
-              className="text-xs font-medium text-ink-muted hover:text-ink-900"
+              className="rounded-sm text-xs font-medium text-ink-muted transition-colors duration-150 hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
               All cases
             </Link>
@@ -86,9 +86,13 @@ export const CaseFilePage: React.FC = () => {
         action={
           <div className="flex flex-wrap items-center gap-2">
             <CaseStageBadge stage={cs.stage} />
-            <Badge variant={days >= 0 && days <= 3 ? 'error' : 'neutral'}>
+            <Badge variant={cs.nextHearing && days >= 0 && days <= 3 ? 'error' : 'neutral'}>
               <Clock className="h-3 w-3" aria-hidden="true" />
-              {formatRelativeDays(days)}
+              {!cs.nextHearing
+                ? 'No date set'
+                : days < 0
+                  ? `${Math.abs(days)} ${Math.abs(days) === 1 ? 'day' : 'days'} ago`
+                  : formatRelativeDays(days)}
             </Badge>
             {canEdit && (
               <Button size="sm" onClick={() => setEditing(true)}>
@@ -223,7 +227,10 @@ export const CaseFilePage: React.FC = () => {
                   <dt className="text-xs text-ink-muted">Client</dt>
                   <dd>
                     {client ? (
-                      <Link to={`/app/clients/${client.id}`} className="font-medium text-primary underline-offset-2 hover:underline">
+                      <Link
+                        to={`/app/clients/${client.id}`}
+                        className="rounded-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                      >
                         {client.name}
                       </Link>
                     ) : (
@@ -240,8 +247,12 @@ export const CaseFilePage: React.FC = () => {
                   <dd className="text-ink-900">{cs.advocate}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-ink-muted">Next date</dt>
-                  <dd className="text-ink-900">{formatKenyanDate(cs.nextHearing)}</dd>
+                  <dt className="text-xs text-ink-muted">
+                    {cs.nextHearing && days < 0 ? 'Last date' : 'Next date'}
+                  </dt>
+                  <dd className="text-ink-900">
+                    {cs.nextHearing ? formatKenyanDate(cs.nextHearing) : 'No date set'}
+                  </dd>
                 </div>
                 <div>
                   <dt className="text-xs text-ink-muted">Filing date</dt>
